@@ -2,7 +2,7 @@
 
 <img src="assets/corgi-0.png" width="100" alt="Biscuit"> <img src="assets/corgi-1.png" width="100" alt="Pepper"> <img src="assets/corgi-2.png" width="100" alt="Honey"> <img src="assets/corgi-3.png" width="100" alt="Maple">
 
-Explore an English meadow with Biscuit, Pepper, Honey and Maple. Sit down and a second corgi will join you. Try scratching behind an ear or rubbing a belly.
+Meet Biscuit, a fluffy fawn-and-white Pembroke Welsh corgi. Explore an English meadow together with Pepper, Honey and Maple. Sit down and a second corgi will join you. Try scratching behind an ear or rubbing a belly.
 
 ## Play
 

@@ -86,3 +86,18 @@ test('a rolled dog fits a narrow phone and its belly is reachable', () => {
     assert.ok(rig.body.worldToLocal(first.point).y < -0.09)
   }
 })
+
+test('Biscuit has a fuller coat and accepts strokes along the fluffy cheek edges', () => {
+  const biscuit = model(0),
+    pepper = model(1)
+  const cheek = (rig: ReturnType<typeof model>, side: number) => {
+    rig.root.updateMatrixWorld()
+    const origin = rig.face.node.localToWorld(new Vector3(0.154 * side, -0.02, 0.28))
+    const ray = new Raycaster(origin, new Vector3(0, 0, -1))
+    return ray.intersectObject(rig.face.node)[0]?.object.userData.zone
+  }
+  for (const side of [-1, 1]) {
+    assert.equal(cheek(biscuit, side), 'head')
+    assert.equal(cheek(pepper, side), undefined)
+  }
+})

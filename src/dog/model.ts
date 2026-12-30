@@ -1,6 +1,8 @@
 import { Group, ShaderMaterial } from 'three'
 import { clamp } from '../math.ts'
 import { makeCoat } from './coat.ts'
+import type { Brush } from './groom.ts'
+import { fluffy } from './fluffy.ts'
 import { head } from './head.ts'
 import { pelt } from './pelt.ts'
 import { profile } from './surface.ts'
@@ -49,7 +51,7 @@ const paw = profile([
   [0.083, 0, 0.009, 0.009],
 ])
 
-function leg(body: Group, coat: ShaderMaterial, s: number, front: boolean) {
+function leg(body: Group, coat: ShaderMaterial, s: number, front: boolean, fringe?: Brush) {
   const hip = new Group(),
     shin = new Group(),
     foot = new Group()
@@ -70,6 +72,7 @@ function leg(body: Group, coat: ShaderMaterial, s: number, front: boolean) {
     },
     'back',
     72000,
+    fringe,
   )
   pelt(
     shin,
@@ -108,6 +111,7 @@ export function model(id: number) {
   root.add(body)
   body.position.y = 0.258
   const coat = makeCoat(id)
+  const fringe = id === 0 ? fluffy : undefined
   pelt(
     body,
     coat,
@@ -120,8 +124,10 @@ export function model(id: number) {
       h.set(x * 0.9, -0.66, z > 0.18 ? 0.28 : -1).setLength(0.029 + clamp((z - 0.12) * 7) * 0.017)
     },
     'back',
+    112000,
+    fringe?.body,
   )
-  const face = head(body, coat)
+  const face = head(body, coat, fringe)
   face.node.position.set(0, 0.141, 0.256)
   body.add(tail)
   tail.position.set(0, 0.031, -0.394)
@@ -134,8 +140,13 @@ export function model(id: number) {
       h.set(0, 0.2, -1).setLength(0.022)
     },
     'rump',
+    112000,
+    fringe?.tail,
   )
-  const legs = [-1, 1].flatMap((s) => [leg(body, coat, s, true), leg(body, coat, s, false)])
+  const legs = [-1, 1].flatMap((s) => [
+    leg(body, coat, s, true, fringe?.legs),
+    leg(body, coat, s, false, fringe?.legs),
+  ])
   return { root, body, face, tail, legs, coat }
 }
 export type Model = ReturnType<typeof model>

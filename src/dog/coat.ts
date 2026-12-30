@@ -1,7 +1,7 @@
 import { Color, DoubleSide, ShaderMaterial, Vector3 } from 'three'
 
 export const coats = [
-  ['#d57a33', '#b85317'],
+  ['#edbd85', '#d3975f'],
   ['#b9652c', '#241c1d'],
   ['#e8af67', '#c77e40'],
   ['#af5120', '#733d22'],

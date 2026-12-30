@@ -2,6 +2,7 @@ import { Group, ShaderMaterial, Vector3 } from 'three'
 import { clamp } from '../math.ts'
 import { profile, type Shape } from './surface.ts'
 import { pelt } from './pelt.ts'
+import type { fluffy } from './fluffy.ts'
 import { face } from './face.ts'
 import type { Brush } from './groom.ts'
 
@@ -59,17 +60,18 @@ const earBrush: Brush = ({ x, y, z }, n, h, c) => {
   h.set(x * 4, 0.94, -0.2).setLength(0.007 + 0.016 * hollow * clamp(1 - t * 1.5))
 }
 
-export function head(parent: Group, coat: ShaderMaterial) {
+export function head(parent: Group, coat: ShaderMaterial, fringe?: typeof fluffy) {
   const node = new Group()
   parent.add(node)
-  pelt(node, coat, skull, faceBrush, 'head', 289000)
+  pelt(node, coat, skull, faceBrush, 'head', 289000, fringe?.cheeks)
   const ears = lobes.map((shape, i) => {
     const ear = new Group()
     const s = 2 * i - 1
     ear.position.set(0.076 * s, 0.046, -0.019)
     ear.rotation.y = s * 0.25
+    if (fringe) ear.scale.set(1.08, 0.92, 1)
     node.add(ear)
-    pelt(ear, coat, shape, earBrush, 'ear', 185000)
+    pelt(ear, coat, shape, earBrush, 'ear', 185000, fringe?.ears)
     return ear
   })
   return { node, ears, ...face(node, coat) }
