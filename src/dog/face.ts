@@ -5,6 +5,7 @@ import { pelt } from './pelt.ts'
 import { arc, oval, detail } from './details.ts'
 import type { Coat } from './coat.ts'
 import { eyes } from './eyes.ts'
+import { smile } from './smile.ts'
 
 const muzzle = profile(
   [
@@ -32,18 +33,6 @@ const chin = profile([
   [0.187, 0.029, -0.108, -0.089],
   [0.194, 0, -0.097, -0.097],
 ])
-const mouth = surface(
-  profile([
-    [0.058, 0, -0.049, -0.049],
-    [0.082, 0.059, -0.072, -0.058],
-    [0.103, 0.055, -0.08, -0.067],
-    [0.132, 0.044, -0.088, -0.077],
-    [0.166, 0.037, -0.096, -0.077],
-    [0.187, 0.035, -0.098, -0.073],
-    [0.194, 0.024, -0.092, -0.073],
-    [0.197, 0, -0.082, -0.082],
-  ]),
-)
 const nose = surface(
   profile(
     [
@@ -88,8 +77,7 @@ export function face(parent: Group, coat: Coat) {
   detail(parent, nose, '#262429', 0.37)
   arc(parent, '#504a4b', 0.00054, [-0.011, -0.019, 0.221], [0, -0.018, 0.222], [0.007, -0.018, 0.221])
   arc(parent, '#554747', 0.001, [0, -0.054, 0.219], [0, -0.061, 0.207], [0, -0.073, 0.203])
-  detail(parent, mouth, '#25191a')
-  // The lower lip and chin open slightly together around the jaw joint.
+  // The lower lip and chin move together around the jaw joint.
   const jaw = new Group(),
     lower = new Group()
   jaw.position.set(0, -0.062, 0.078)
@@ -154,5 +142,5 @@ export function face(parent: Group, coat: Coat) {
       )
     }
   }
-  return { jaw, eyes: eyes(parent) }
+  return { jaw, eyes: eyes(parent), ...smile(parent) }
 }

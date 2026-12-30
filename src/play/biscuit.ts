@@ -28,6 +28,13 @@ export class Biscuit {
   pet = 0
   look = 0
   tilt = 0
+  private nextSmile = 4.5
+  private smileUntil = -Infinity
+  private grin = 0
+
+  get smile() {
+    return smooth(this.grin)
+  }
 
   get settled() {
     return !this.arriving && this.posture === postures[this.command]
@@ -55,6 +62,18 @@ export class Biscuit {
     this.joy = clamp(this.joy + amount)
     this.tilt = zone === 'ear' ? 0.22 : 0.08
     if (this.command === 'stand' && (zone === 'back' || zone === 'rump')) this.side = 3
+  }
+
+  private expression(dt: number) {
+    const relaxed =
+      this.settled && this.command !== 'roll' && !this.resting && this.rest < 0.05 && this.speed < 0.1
+    const happy = this.joy > 0.3 && this.time >= this.smileUntil + 6
+    if (!relaxed) this.smileUntil = Math.min(this.time, this.smileUntil)
+    else if (this.time >= this.nextSmile || happy) {
+      this.smileUntil = this.time + 2 + Math.random() * 0.8
+      this.nextSmile = this.smileUntil + 10 + Math.random() * 7
+    }
+    this.grin = clamp(this.grin + dt * (this.time < this.smileUntil ? 2.3 : -3))
   }
 
   update(dt: number, player: Walker) {
@@ -99,10 +118,10 @@ export class Biscuit {
         yaw = angle + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    const turn = damp(0, wrap(yaw - this.yaw), walk ? 10 : 5.5, dt)
-    this.yaw = wrap(this.yaw + clamp(turn, -dt * 4.5, dt * 4.5))
-    const speed = walk ? Math.min(remaining * 4, 2.45) * clamp(Math.cos(yaw - this.yaw)) : 0
-    this.speed = damp(this.speed, speed, 11, dt)
+    const turn = damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt)
+    this.yaw = wrap(this.yaw + clamp(turn, -dt * 4, dt * 4))
+    const speed = walk ? Math.min(remaining * 3.4, 2) * clamp(Math.cos(yaw - this.yaw)) : 0
+    this.speed = damp(this.speed, speed, 9, dt)
     if (walk) {
       const step = Math.min(remaining, this.speed * dt)
       this.x += step * Math.sin(this.yaw)
@@ -110,6 +129,7 @@ export class Biscuit {
       this.step += step * 13.8
     }
     this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
+    this.expression(dt)
     if (distance(this, player) < 0.73) {
       const a = Math.atan2(this.x - player.x, this.z - player.z)
       this.x = player.x + 0.73 * Math.sin(a)
