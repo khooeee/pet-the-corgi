@@ -51,15 +51,52 @@ test('resting dog wakes up and reacts to a scratch, then settles', () => {
   const { dog, advance } = visit()
   advance(850)
   assert.ok(dog.rest > 0.9)
+  assert.equal(dog.sploot, 1)
   dog.stroke('ear', 0.5)
   assert.ok(dog.tilt > 0.2)
   advance(100)
   assert.ok(dog.rest < 0.01)
+  assert.equal(dog.sploot, 0)
   for (let i = 0; i < 32; i++) dog.stroke('rump', 0.15)
   assert.equal(dog.joy, 1)
   advance(500)
   assert.equal(dog.joy, 0)
   assert.ok(dog.side < 0)
+})
+
+test('Biscuit comes close, sploots awake for scratches and gets up on cue', () => {
+  const { dog, player, advance } = visit()
+  dog.call('sploot')
+  advance(40)
+  assert.equal(dog.sploot, 0)
+  advance(180)
+  assert.ok(dog.settled && distance(dog, player) < 1.4)
+  assert.equal(dog.sploot, 1)
+  dog.stroke('back', 0.5)
+  advance(15)
+  assert.ok(dog.pet > 0 && dog.joy > 0 && dog.sploot === 1)
+  advance(1200)
+  assert.equal(dog.sploot, 1)
+  assert.equal(dog.rest, 0)
+  dog.call()
+  advance(60)
+  assert.equal(dog.sploot, 0)
+  assert.ok(dog.settled)
+})
+
+test('asking for a sploot during a nap wakes Biscuit in place until a walk', () => {
+  const { dog, player, advance } = visit()
+  advance(850)
+  dog.call('sploot')
+  for (let i = 0; i < 120; i++) {
+    advance(1)
+    assert.equal(dog.sploot, 1)
+  }
+  assert.ok(dog.rest < 0.01)
+  player.go(2, 2)
+  advance(60)
+  assert.equal(dog.command, 'stand')
+  assert.equal(dog.sploot, 0)
 })
 
 test('Biscuit sits in place without steering from side to side and stays until released', () => {
@@ -104,11 +141,11 @@ test('Biscuit finishes approaching before sitting and stands to follow a walk', 
 test('switching tricks passes through standing, even after an interrupted roll', () => {
   const { dog, advance } = visit()
   advance(180)
-  for (const action of ['sit', 'roll', 'sit'] as const) {
+  for (const action of ['sit', 'roll', 'sploot', 'sit', 'sploot', 'roll', 'sit'] as const) {
     dog.call(action)
     for (let frame = 0; frame < 120; frame++) {
       advance(1)
-      assert.equal(dog.sit * dog.roll, 0)
+      assert.ok([dog.sit, dog.roll, dog.sploot].filter(Boolean).length <= 1)
     }
     assert.equal(dog[action], 1)
   }

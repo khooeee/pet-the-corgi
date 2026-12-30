@@ -3,9 +3,7 @@ import type { Zone } from '../dog/pelt.ts'
 
 type Point = { x: number; z: number }
 export type Walker = Point & { yaw: number; moving: boolean }
-// Both tricks start from standing. Switching tricks passes back through that pose.
-const postures = { sit: -1, stand: 0, roll: 1 }
-type Command = keyof typeof postures
+type Command = 'stand' | 'sit' | 'roll' | 'sploot'
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
@@ -21,7 +19,8 @@ export class Biscuit {
   resting = false
   arriving = true
   command: Command = 'stand'
-  private posture = 0
+  private pose: Command = 'stand'
+  private progress = 0
   side = 0
   zone: Zone = 'head'
   joy = 0
@@ -37,13 +36,18 @@ export class Biscuit {
   }
 
   get settled() {
-    return !this.arriving && this.posture === postures[this.command]
+    if (this.arriving || this.resting) return false
+    if (this.command === 'stand') return this.progress === 0
+    return this.pose === this.command && this.progress === 1
   }
   get sit() {
-    return smooth(Math.max(0, -this.posture))
+    return this.pose === 'sit' ? smooth(this.progress) : 0
   }
   get roll() {
-    return smooth(Math.max(0, this.posture))
+    return this.pose === 'roll' ? smooth(this.progress) : 0
+  }
+  get sploot() {
+    return this.pose === 'sploot' ? smooth(this.progress) : 0
   }
 
   call(command: Command = 'stand') {
@@ -65,8 +69,7 @@ export class Biscuit {
   }
 
   private expression(dt: number) {
-    const relaxed =
-      this.settled && this.command !== 'roll' && !this.resting && this.rest < 0.05 && this.speed < 0.1
+    const relaxed = this.settled && this.command !== 'roll' && this.rest < 0.05 && this.speed < 0.1
     const happy = this.joy > 0.3 && this.time >= this.smileUntil + 6
     if (!relaxed) this.smileUntil = Math.min(this.time, this.smileUntil)
     else if (this.time >= this.nextSmile || happy) {
@@ -101,13 +104,16 @@ export class Biscuit {
     this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
     const angle = Math.atan2(player.x - this.x, player.z - this.z)
     const facing = angle - (this.side > 0 ? 1.15 : 0.72)
-    const turning = this.posture === 0 && Math.abs(wrap(facing - this.yaw)) > 0.08
-    const ready = !this.arriving && !turning && this.speed < 0.1 && this.rest < 0.06
-    const target = ready ? postures[this.command] : 0
-    this.posture += clamp(target - this.posture, -dt * 1.3, dt * 1.3)
+    const turning = this.progress === 0 && Math.abs(wrap(facing - this.yaw)) > 0.08
+    const ready = !this.arriving && !turning && this.speed < 0.1
+    // Naps use the same stretch. Return to standing before changing poses.
+    const wanted = this.resting ? 'sploot' : this.command
+    if (this.progress === 0) this.pose = wanted
+    const target = ready && wanted !== 'stand' && this.pose === wanted ? 1 : 0
+    this.progress += clamp(target - this.progress, -dt * 1.3, dt * 1.3)
 
-    const walk = this.arriving && this.posture === 0 && this.rest < 0.22 && !this.pet
-    let yaw = facing - 0.31 * this.roll
+    const walk = this.arriving && this.progress === 0 && !this.pet
+    let yaw = facing - 0.31 * this.roll - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
       // Approach from the side if the viewer is between Biscuit and the destination.

@@ -69,6 +69,10 @@ export function controls(dog: Biscuit, player: Walk) {
     if (dog.command === 'roll') command('stand', 'Good dog!')
     else command('roll', 'Roll over, Biscuit!')
   }
+  function sploot() {
+    if (dog.command === 'sploot') command('stand', 'Up you get, Biscuit!')
+    else command('sploot', 'Sploot, Biscuit!')
+  }
   function sound() {
     muted = !audio.paused
     started = true
@@ -97,6 +101,7 @@ export function controls(dog: Biscuit, player: Walk) {
   button('call').onclick = call
   button('sit').onclick = sit
   button('roll').onclick = roll
+  button('sploot').onclick = sploot
   button('full').hidden = !document.fullscreenEnabled
   button('full').onclick = async () => {
     try {
@@ -121,6 +126,7 @@ export function controls(dog: Biscuit, player: Walk) {
       KeyM: sound,
       KeyC: call,
       KeyR: roll,
+      KeyX: sploot,
       KeyP: pet,
     }
     if (e.code in actions) {
@@ -144,11 +150,13 @@ export function controls(dog: Biscuit, player: Walk) {
   function update() {
     const seated = dog.command === 'sit'
     const rolling = dog.command === 'roll'
+    const stretched = dog.command === 'sploot'
     toggle('sit', seated, seated ? 'Stand up' : 'Sit down')
     toggle('roll', rolling, rolling ? 'Get up' : 'Roll over')
+    toggle('sploot', stretched, stretched ? 'Get up' : 'Sploot')
     if (!arrived && dog.settled) {
       arrived = true
-      if (met) hint(rolling ? 'Try a belly rub' : 'Drag to pet Biscuit')
+      if (met) hint(rolling ? 'Try a belly rub' : stretched ? 'Try a back scratch' : 'Drag to pet Biscuit')
     }
     if (met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
   }
