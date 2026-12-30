@@ -1,52 +1,44 @@
 import { Camera, Raycaster, Vector2, Vector3 } from 'three'
 import type { Model } from '../dog/model.ts'
 import type { Zone } from '../dog/pelt.ts'
-import type { Puppy } from './pack.ts'
-import { Pack, distance } from './pack.ts'
+import { type Biscuit, distance } from './biscuit.ts'
 import type { Walk } from './walk.ts'
 
 export function pointer(
   canvas: HTMLCanvasElement,
   camera: Camera,
-  rigs: Model[],
-  pack: Pack,
+  rig: Model,
+  dog: Biscuit,
   player: Walk,
   ui: {
     start: () => void
     heart: (x: number, y: number) => void
-    call: (dog: Puppy) => void
+    call: () => void
     hint: (label: string) => void
   },
 ) {
   const ray = new Raycaster()
-  const roots = rigs.map((d) => d.root)
   const ndc = new Vector2(),
     local = new Vector3()
-  type Hit = { dog: Puppy; point: Vector3; zone: Zone }
-  let drag: { id: number; x: number; y: number; travel: number; dog?: Puppy; far?: Puppy } | undefined
+  type Hit = { point: Vector3; zone: Zone }
+  let drag: { id: number; x: number; y: number; travel: number; petting?: boolean; far?: boolean } | undefined
   let lastHeart = -1
   const pick = (x: number, y: number): Hit | undefined => {
     ray.setFromCamera(ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
-    const hit = ray.intersectObjects(roots, true)[0]
+    const hit = ray.intersectObject(rig.root, true)[0]
     if (!hit) return
-    let part = hit.object
-    while (part.parent && !roots.includes(part as Model['root'])) part = part.parent
-    const i = roots.indexOf(part as Model['root'])
-    if (i < 0) return
-    const rig = rigs[i],
-      dog = pack.dogs[i]
     let zone: Zone = hit.object.userData.zone ?? 'head'
     if (zone === 'back') {
       rig.body.worldToLocal(local.copy(hit.point))
       if (local.z < -0.205) zone = 'rump'
       else if (dog.roll > 0.48 || local.y < -0.09) zone = 'belly'
     }
-    return { point: hit.point, dog, zone }
+    return { point: hit.point, zone }
   }
   const pet = (hit: Hit, x: number, y: number, dx: number, dy: number, amount: number) => {
-    const { dog, point, zone } = hit
-    pack.stroke(dog, zone, amount)
-    const uniforms = rigs[dog.id].coat.uniforms
+    const { point, zone } = hit
+    dog.stroke(zone, amount)
+    const uniforms = rig.coat.uniforms
     uniforms.touch.value.copy(point)
     uniforms.stroke.value
       .set(dx, -dy, 0)
@@ -61,9 +53,9 @@ export function pointer(
       rump: 'Wiggle time',
     }
     ui.hint(hints[zone])
-    if (pack.time - lastHeart > 0.55) {
+    if (dog.time - lastHeart > 0.55) {
       ui.heart(x, y)
-      lastHeart = pack.time
+      lastHeart = dog.time
     }
   }
   canvas.addEventListener('pointerdown', (e) => {
@@ -75,9 +67,9 @@ export function pointer(
     const hit = pick(x, y)
     drag = { id: e.pointerId, x, y, travel: 0 }
     if (hit) {
-      if (distance(player, hit.dog) > 1.94) drag.far = hit.dog
+      if (distance(player, dog) > 1.94) drag.far = true
       else {
-        drag.dog = hit.dog
+        drag.petting = true
         pet(hit, x, y, 0, 0, 0.22)
       }
     }
@@ -94,9 +86,9 @@ export function pointer(
     drag.travel += Math.hypot(dx, dy)
     drag.x = x
     drag.y = y
-    if (drag.dog) {
+    if (drag.petting) {
       const hit = pick(x, y)
-      if (hit?.dog === drag.dog) pet(hit, x, y, dx, dy, Math.min(0.22, Math.hypot(dx, dy) * 0.003))
+      if (hit) pet(hit, x, y, dx, dy, Math.min(0.22, Math.hypot(dx, dy) * 0.003))
     } else if (drag.travel > 5) {
       const unit = 1.65 / Math.max(430, Math.min(innerHeight, innerWidth))
       player.look(dx * unit, dy * unit)
@@ -105,8 +97,8 @@ export function pointer(
   })
   canvas.addEventListener('pointerup', (e) => {
     if (drag?.id !== e.pointerId) return
-    if (!drag.dog && drag.travel < 7) {
-      if (drag.far) ui.call(drag.far)
+    if (!drag.petting && drag.travel < 7) {
+      if (drag.far) ui.call()
       else {
         pick(e.clientX, e.clientY)
         const { origin, direction } = ray.ray

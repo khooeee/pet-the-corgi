@@ -17,20 +17,15 @@ export function verge(x: number, z: number) {
 }
 
 const shadows = `
-  uniform vec4 dogs[4];
+  uniform vec4 dog;
   float shadow(vec3 p) {
-    float light=1.;
-    for (int i=0;i<4;i++){
-      vec4 dog=dogs[i];
-      vec2 delta=p.xz-dog.xy;
-      vec2 local=mat2(dog.w,dog.z,-dog.z,dog.w)*delta;
-      vec2 d=vec2(local.x*5.,max(0.,abs(local.y)-.21)*4.2);
-      float contact=1.-smoothstep(.06,1.34,dot(d,d));
-      vec2 offset=delta+vec2(.24,-.165);
-      float shade=1.-smoothstep(.05,.34,dot(offset,offset));
-      light*=1.-.55*contact-.31*shade;
-    }
-    return light;
+    vec2 delta=p.xz-dog.xy;
+    vec2 local=mat2(dog.w,dog.z,-dog.z,dog.w)*delta;
+    vec2 d=vec2(local.x*5.,max(0.,abs(local.y)-.21)*4.2);
+    float contact=1.-smoothstep(.06,1.34,dot(d,d));
+    vec2 offset=delta+vec2(.24,-.165);
+    float shade=1.-smoothstep(.05,.34,dot(offset,offset));
+    return 1.-.55*contact-.31*shade;
   }
 `
 
@@ -79,8 +74,7 @@ function grass(count: number) {
 }
 
 export function field(scene: Scene, small: boolean) {
-  const dogs = Array.from({ length: 4 }, () => new Vector4())
-  const uniforms = { time: { value: 0 }, dogs: { value: dogs } }
+  const uniforms = { time: { value: 0 }, dog: { value: new Vector4() } }
   const ground = new Mesh(
     new PlaneGeometry(56, 56).rotateX(-Math.PI / 2),
     new ShaderMaterial({
@@ -155,8 +149,8 @@ export function field(scene: Scene, small: boolean) {
       }),
     ),
   )
-  return (t: number, pack: { x: number; z: number; yaw: number }[]) => {
+  return (t: number, { x, z, yaw }: { x: number; z: number; yaw: number }) => {
     uniforms.time.value = t
-    pack.forEach(({ x, z, yaw }, i) => dogs[i].set(x, z, Math.sin(yaw), Math.cos(yaw)))
+    uniforms.dog.value.set(x, z, Math.sin(yaw), Math.cos(yaw))
   }
 }

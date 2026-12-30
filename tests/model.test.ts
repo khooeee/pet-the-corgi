@@ -3,16 +3,14 @@ import assert from 'node:assert/strict'
 import { Mesh, Raycaster, Vector2, Vector3 } from 'three'
 import { pose } from '../src/dog/animate.ts'
 import { model } from '../src/dog/model.ts'
-import { Pack } from '../src/play/pack.ts'
+import { Biscuit } from '../src/play/biscuit.ts'
 import { Walk } from '../src/play/walk.ts'
 import { viewpoint } from '../src/play/camera.ts'
 
-test('coats share finite surfaces and have their own petting uniforms', () => {
-  const a = model(0),
-    b = model(1)
-  assert.notEqual(a.coat.uniforms.touch, b.coat.uniforms.touch)
-  assert.equal((a.body.children[0] as Mesh).geometry, (b.body.children[0] as Mesh).geometry)
-  a.root.traverse((part) => {
+test('skin, fur, and touch geometry have consistent finite coordinates', () => {
+  const rig = model()
+  let ribbons = 0
+  rig.root.traverse((part) => {
     if (!(part instanceof Mesh)) return
     const geo = part.geometry
     for (const key of Object.keys(geo.attributes)) {
@@ -20,11 +18,22 @@ test('coats share finite surfaces and have their own petting uniforms', () => {
       assert.ok(attr.array.every(Number.isFinite))
       assert.equal(attr.count, geo.attributes.position.count)
     }
+    if (part.material === rig.coat.fur) {
+      const fibers = geo.getAttribute('fiber')
+      assert.equal(fibers.count % 6, 0)
+      assert.equal(geo.index.count, fibers.count * 2)
+      assert.equal(fibers.getY(0), 0)
+      assert.equal(fibers.getY(2), 0.5)
+      assert.equal(fibers.getY(4), 1)
+      assert.ok(!part.material.depthWrite && part.material.transparent)
+      ribbons += fibers.count / 6
+    }
   })
+  assert.ok(ribbons > 0)
 })
 
 test('the dog faces the viewer within the phone and desktop frame and can be touched', () => {
-  const rig = model(0),
+  const rig = model(),
     ray = new Raycaster()
   for (const [w, h] of [
     [390, 844],
@@ -34,19 +43,19 @@ test('the dog faces the viewer within the phone and desktop frame and can be tou
   ]) {
     for (const seated of [false, true]) {
       const { camera, resize, update } = viewpoint()
-      const pack = new Pack(),
+      const dog = new Biscuit(),
         player = new Walk()
       player.seated = seated
       resize(w, h)
       for (let i = 0; i < 150; i++) {
         player.update(1 / 60)
-        pack.update(1 / 60, player)
+        dog.update(1 / 60, player)
         update(player, 0, 1 / 60)
       }
-      pose(rig, pack.friend, pack.time, player)
+      pose(rig, dog, player)
       rig.root.updateMatrixWorld()
-      for (const side of [-1, 1]) {
-        const tip = rig.face.node.localToWorld(new Vector3(side * 0.145, 0.209, -0.04)).project(camera)
+      for (const [i, ear] of rig.face.ears.entries()) {
+        const tip = ear.localToWorld(new Vector3((2 * i - 1) * 0.079, 0.163, -0.01)).project(camera)
         assert.ok(Math.abs(tip.x) < 0.8 && tip.y < 0.89)
       }
       const brow = rig.face.node.localToWorld(new Vector3(0, 0.058, 0.09)).project(camera)
@@ -58,22 +67,22 @@ test('the dog faces the viewer within the phone and desktop frame and can be tou
 })
 
 test('a rolled dog fits a narrow phone and its belly is reachable', () => {
-  const rig = model(2),
+  const rig = model(),
     ray = new Raycaster()
   for (const seated of [true, false]) {
     const { camera, resize, update } = viewpoint()
-    const pack = new Pack(),
+    const dog = new Biscuit(),
       player = new Walk()
     player.seated = seated
     resize(375, 812)
-    pack.call(pack.dogs[2])
-    pack.friend.rolling = true
+    dog.call()
+    dog.rolling = true
     for (let i = 0; i < 300; i++) {
       player.update(1 / 60)
-      pack.update(1 / 60, player)
-      update(player, pack.friend.roll, 1 / 60)
+      dog.update(1 / 60, player)
+      update(player, dog.roll, 1 / 60)
     }
-    pose(rig, pack.friend, pack.time, player)
+    pose(rig, dog, player)
     rig.root.updateMatrixWorld()
     for (const end of [-0.49, 0.49]) {
       const point = rig.body.localToWorld(new Vector3(0, 0, end)).project(camera)
@@ -87,17 +96,29 @@ test('a rolled dog fits a narrow phone and its belly is reachable', () => {
   }
 })
 
-test('Biscuit has a fuller coat and accepts strokes along the fluffy cheek edges', () => {
-  const biscuit = model(0),
-    pepper = model(1)
-  const cheek = (rig: ReturnType<typeof model>, side: number) => {
-    rig.root.updateMatrixWorld()
-    const origin = rig.face.node.localToWorld(new Vector3(0.154 * side, -0.02, 0.28))
-    const ray = new Raycaster(origin, new Vector3(0, 0, -1))
-    return ray.intersectObject(rig.face.node)[0]?.object.userData.zone
-  }
+test('Biscuit accepts strokes on the soft cheek outline', () => {
+  const rig = model()
+  rig.root.updateMatrixWorld()
   for (const side of [-1, 1]) {
-    assert.equal(cheek(biscuit, side), 'head')
-    assert.equal(cheek(pepper, side), undefined)
+    const origin = rig.face.node.localToWorld(new Vector3(0.115 * side, -0.02, 0.28))
+    const ray = new Raycaster(origin, new Vector3(0, 0, -1))
+    assert.equal(ray.intersectObject(rig.face.node)[0]?.object.userData.zone, 'head')
   }
+})
+
+test('the jaw relaxes after a run and closes at rest', () => {
+  const rig = model(),
+    dog = new Biscuit(),
+    player = new Walk()
+  const opening = (frames: number) => {
+    for (let i = 0; i < frames; i++) dog.update(1 / 60, player)
+    pose(rig, dog, player)
+    return rig.face.jaw.rotation.x
+  }
+  const trot = opening(23)
+  const idle = opening(160)
+  const sleep = opening(660)
+  assert.ok(trot > idle && trot < 0.16)
+  assert.ok(idle < 0.04)
+  assert.ok(sleep < 0.001)
 })

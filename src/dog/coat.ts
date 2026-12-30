@@ -1,51 +1,69 @@
 import { Color, DoubleSide, ShaderMaterial, Vector3 } from 'three'
 
-export const coats = [
-  ['#edbd85', '#d3975f'],
-  ['#b9652c', '#241c1d'],
-  ['#e8af67', '#c77e40'],
-  ['#af5120', '#733d22'],
-]
-export function makeCoat(id: number) {
-  const [base, back] = coats[id]
-  return new ShaderMaterial({
-    uniforms: {
-      ginger: { value: new Color(base) },
-      saddle: { value: new Color(back) },
-      touch: { value: new Vector3(0, -20, 0) },
-      stroke: { value: new Vector3() },
-    },
-    side: DoubleSide,
-    vertexShader: `
+export function makeCoat() {
+  const uniforms = {
+    ginger: { value: new Color('#f1c28b') },
+    saddle: { value: new Color('#c07b42') },
+    touch: { value: new Vector3(0, -20, 0) },
+    stroke: { value: new Vector3() },
+  }
+  const layer = (fur: boolean) =>
+    new ShaderMaterial({
+      uniforms,
+      side: DoubleSide,
+      transparent: fur,
+      depthWrite: !fur,
+      forceSinglePass: true,
+      defines: fur ? { FUR: 1 } : {},
+      vertexShader: `
       attribute vec4 coat;
-      attribute float tip;
-      uniform vec3 ginger, saddle, touch, stroke;
       varying vec3 tint;
+      #ifdef FUR
+        attribute vec2 fiber;
+        varying vec2 strand;
+      #endif
+      uniform vec3 ginger, saddle, touch, stroke;
       void main(){
         vec3 n = normalize(mat3(modelMatrix)*normal);
         vec3 world = (modelMatrix*vec4(position,1.)).xyz;
         vec3 v = normalize(cameraPosition-world);
         vec3 l = normalize(vec3(.78,.65,-.56));
-        float spot = 1.-smoothstep(.02,.105,length(world-touch));
-        world += spot*(tip*stroke - n*(.002+tip*.006));
+        float spot = 1.-smoothstep(.015,.095,length(world-touch));
+        float tip = 0.;
+        #ifdef FUR
+          strand = fiber;
+          tip = fiber.y;
+        #endif
+        world += spot*(tip*stroke - n*(.0015+tip*.005));
         vec3 c = mix(ginger,saddle,coat.y);
-        c = mix(c,vec3(1.,.944,.838),coat.x);
-        c = mix(c,vec3(.68,.266,.191),coat.z);
-        float rim = pow(1.-clamp(dot(n,v),0.,1.),3.);
-        float lit = max(0.,dot(n,l));
-        vec3 fill = vec3(.80,.83,.88)*(.88+.22*n.y);
-        tint = c * coat.w * (fill + lit*vec3(.68,.52,.26));
-        tint += (rim*.52+tip*.12)*smoothstep(-.32,.74,dot(n,l))*vec3(1.,.72,.39);
-        tint *= mix(.53,1.,smoothstep(.0,.16,world.y));
+        c = mix(c,vec3(.985,.945,.87),coat.x);
+        c = mix(c,vec3(.43,.18,.125),coat.z);
+        float rim = pow(1.-min(1.,abs(dot(n,v))),3.);
+        float sun = smoothstep(-.18,1.,dot(n,l));
+        vec3 sky = mix(vec3(.45,.39,.32),vec3(.94,.98,1.05),n.y*.5+.5);
+        float bounce = .13*max(0.,dot(n,normalize(vec3(-.5,.2,1.))));
+        tint = c*coat.w*(sky+bounce+vec3(.52,.39,.21)*sun);
+        tint += (rim*.23+tip*.06)*sun*vec3(1.,.79,.5);
+        tint *= mix(.56,1.,smoothstep(.0,.135,world.y));
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
       }
     `,
-    fragmentShader: `
+      fragmentShader: `
       varying vec3 tint;
+      #ifdef FUR
+        varying vec2 strand;
+      #endif
       void main(){
-        gl_FragColor = vec4(tint,1.);
+        float opacity = 1.;
+        #ifdef FUR
+          float edge = 1.-smoothstep(.03,1.,abs(strand.x));
+          opacity = .82*edge*(1.-smoothstep(.36,1.,strand.y));
+        #endif
+        gl_FragColor = vec4(tint,opacity);
         #include <colorspace_fragment>
       }
     `,
-  })
+    })
+  return { skin: layer(false), fur: layer(true), uniforms }
 }
+export type Coat = ReturnType<typeof makeCoat>

@@ -1,5 +1,5 @@
 import { clamp, damp, wrap } from '../math.ts'
-import { distance, type Walker } from './pack.ts'
+import { distance, type Walker } from './biscuit.ts'
 
 export class Walk implements Walker {
   x = 0

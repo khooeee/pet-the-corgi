@@ -3,7 +3,7 @@ import { pose } from './dog/animate.ts'
 import { model } from './dog/model.ts'
 import { viewpoint } from './play/camera.ts'
 import { controls } from './play/controls.ts'
-import { Pack } from './play/pack.ts'
+import { Biscuit } from './play/biscuit.ts'
 import { pointer } from './play/pointer.ts'
 import { Walk } from './play/walk.ts'
 import { meadow } from './world/meadow.ts'
@@ -14,15 +14,15 @@ async function run() {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false })
   const scene = new Scene()
   const player = new Walk()
-  const pack = new Pack()
+  const dog = new Biscuit()
   const { camera, resize, update } = viewpoint()
   const small = matchMedia('(pointer:coarse)').matches
-  const rigs = pack.dogs.map((d) => model(d.id))
-  for (const rig of rigs) scene.add(rig.root)
+  const rig = model()
+  scene.add(rig.root)
   const landscape = document.querySelector<HTMLImageElement>('#landscape')!
   const wind = await meadow(scene, landscape.src, small)
-  const ui = controls(pack, player)
-  pointer(canvas, camera, rigs, pack, player, ui)
+  const ui = controls(dog, player)
+  pointer(canvas, camera, rig, dog, player, ui)
 
   function layout() {
     const pixels = small ? 1500000 : 3200000
@@ -38,15 +38,12 @@ async function run() {
     previous = now
     if (ui.paused()) return
     player.update(dt)
-    pack.update(dt, player)
+    dog.update(dt, player)
     ui.update()
-    update(player, pack.friend.roll, dt)
-    for (const [i, rig] of rigs.entries()) {
-      const dog = pack.dogs[i]
-      pose(rig, dog, pack.time, player)
-      if (!dog.pet) rig.coat.uniforms.touch.value.set(0, -20, 0)
-    }
-    wind(camera, pack.time, pack.dogs)
+    update(player, dog.roll, dt)
+    pose(rig, dog, player)
+    if (!dog.pet) rig.coat.uniforms.touch.value.set(0, -20, 0)
+    wind(camera, dog.time, dog)
     renderer.render(scene, camera)
   }
   frame(previous)

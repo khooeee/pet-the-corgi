@@ -95,10 +95,10 @@ export async function meadow(scene: Scene, url: string, small: boolean) {
   const dust = pollen(scene)
   const visitors = Array.from({ length: 6 }, (_, i) => butterfly(i))
   for (const b of visitors) scene.add(b.node)
-  return (camera: PerspectiveCamera, t: number, pack: Parameters<typeof breeze>[1]) => {
+  return (camera: PerspectiveCamera, t: number, dog: Parameters<typeof breeze>[1]) => {
     globe.position.copy(camera.position)
     dust.value = blossom.time.value = t
     for (const b of visitors) b.flutter(t)
-    breeze(t, pack)
+    breeze(t, dog)
   }
 }

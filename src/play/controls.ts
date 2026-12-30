@@ -1,21 +1,18 @@
-import { Pack, names, distance, type Puppy } from './pack.ts'
+import { type Biscuit, distance } from './biscuit.ts'
 import type { Walk } from './walk.ts'
 
-export function controls(pack: Pack, player: Walk) {
+export function controls(dog: Biscuit, player: Walk) {
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const guide = document.querySelector<HTMLDialogElement>('#guide')!
-  const dogs = document.querySelector<HTMLDialogElement>('#dogs')!
   const audio = document.querySelector<HTMLAudioElement>('audio')!
   const message = document.querySelector<HTMLElement>('#tip')!
-  const portraits = dogs.querySelectorAll('img')
   let muted = false,
-    started = false,
-    selected = -1
+    started = false
   let until = 0,
     met = false,
     arrived = false,
     formerSit = false
-  const paused = () => guide.open || dogs.open || document.hidden
+  const paused = () => guide.open || document.hidden
   function icon(id: string, href: string, title: string) {
     const b = button(id)
     b.querySelector('use')!.setAttribute('href', '#' + href)
@@ -41,7 +38,7 @@ export function controls(pack: Pack, player: Walk) {
     const span = message.querySelector('span')!
     if (span.textContent !== label) span.textContent = label
     message.style.opacity = '1'
-    until = pack.time + 1.3
+    until = dog.time + 1.3
     met = true
   }
   const heart = (x: number, y: number) => {
@@ -54,30 +51,29 @@ export function controls(pack: Pack, player: Walk) {
     document.body.append(el)
     setTimeout(() => el.remove(), 1050)
   }
-  function call(dog: Puppy) {
+  function call() {
     start()
     player.stop()
     player.pitch = -0.142
-    pack.call(dog)
+    dog.call()
     arrived = false
-    hint(names[dog.id] + ' is coming')
+    hint('Biscuit is coming')
   }
   function sit() {
     start()
     player.sit()
     player.pitch = -0.142
-    pack.call()
+    dog.call()
     hint(player.seated ? 'Sitting down' : 'Back on your feet')
   }
   function roll() {
     start()
-    const dog = pack.friend
     const down = !dog.rolling
-    if (down) call(dog)
+    if (down) call()
     dog.rolling = down
     dog.resting = false
     dog.wait = 14
-    hint(down ? 'Roll over, ' + names[dog.id] + '!' : 'Good dog!')
+    hint(down ? 'Roll over, Biscuit!' : 'Good dog!')
   }
   function sound() {
     muted = !audio.paused
@@ -86,29 +82,25 @@ export function controls(pack: Pack, player: Walk) {
   }
   function pet() {
     start()
-    if (distance(pack.friend, player) > 1.94) {
-      call(pack.friend)
+    if (distance(dog, player) > 1.94) {
+      call()
       return
     }
-    pack.stroke(pack.friend, pack.friend.rolling ? 'belly' : 'ear', 0.45)
-    hint(pack.friend.rolling ? 'Belly rubs' : 'Ear scratches')
+    dog.stroke(dog.rolling ? 'belly' : 'ear', 0.45)
+    hint(dog.rolling ? 'Belly rubs' : 'Ear scratches')
     heart(innerWidth / 2, innerHeight * 0.43)
   }
-  const show = (dialog: HTMLDialogElement) => {
+  guide.onclick = (e) => {
+    if (e.target !== guide) return
+    const b = guide.getBoundingClientRect()
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) guide.close()
+  }
+  button('help').onclick = () => {
     player.stop()
-    dialog.showModal()
+    guide.showModal()
   }
-  for (const dialog of [guide, dogs]) {
-    dialog.onclick = (e) => {
-      if (e.target !== dialog) return
-      const b = dialog.getBoundingClientRect()
-      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close()
-    }
-  }
-  button('pick').onclick = () => show(dogs)
-  button('help').onclick = () => show(guide)
   button('sound').onclick = sound
-  button('call').onclick = () => call(pack.friend)
+  button('call').onclick = call
   button('sit').onclick = sit
   button('roll').onclick = roll
   button('full').hidden = !document.fullscreenEnabled
@@ -124,12 +116,6 @@ export function controls(pack: Pack, player: Walk) {
     if (document.fullscreenElement) icon('full', 'shrink', 'Exit full screen')
     else icon('full', 'expand', 'Enter full screen')
   })
-  dogs.querySelectorAll('#pack button').forEach((b, i) => {
-    b.addEventListener('click', () => {
-      dogs.close()
-      call(pack.dogs[i])
-    })
-  })
   document.addEventListener('visibilitychange', sync)
   window.addEventListener('blur', () => player.stop())
   window.addEventListener('keyup', (e) => player.keys.delete(e.code))
@@ -139,7 +125,7 @@ export function controls(pack: Pack, player: Walk) {
     const actions: Record<string, () => void> = {
       Space: sit,
       KeyM: sound,
-      KeyC: () => call(pack.friend),
+      KeyC: call,
       KeyR: roll,
       KeyP: pet,
     }
@@ -162,25 +148,17 @@ export function controls(pack: Pack, player: Walk) {
     b.querySelector('span')!.textContent = text
   }
   function update() {
-    const dog = pack.friend
-    if (selected !== dog.id) {
-      selected = dog.id
-      const pick = button('pick')
-      pick.querySelector('span')!.textContent = names[selected]
-      pick.querySelector('img')!.src = portraits[selected].src
-      pick.setAttribute('aria-label', names[selected] + ', choose a corgi')
-    }
     if (formerSit !== player.seated) {
-      if (!player.seated && player.moving) pack.call()
+      if (!player.seated && player.moving) dog.call()
       formerSit = player.seated
     }
     toggle('sit', player.seated, player.seated ? 'Stand up' : 'Sit down')
     toggle('roll', dog.rolling, dog.rolling ? 'Get up' : 'Roll over')
     if (!dog.arriving && !arrived) {
       arrived = true
-      if (met) hint(dog.rolling ? 'Try a belly rub' : 'Drag to pet ' + names[dog.id])
+      if (met) hint(dog.rolling ? 'Try a belly rub' : 'Drag to pet Biscuit')
     }
-    if (met && pack.time > until && message.style.opacity !== '0') message.style.opacity = '0'
+    if (met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
   }
   return { start, heart, hint, call, paused, update }
 }
