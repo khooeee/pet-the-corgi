@@ -26,15 +26,16 @@
       <button id="call" title="Call over (C)"><svg viewBox="0 0 24 24"><use href="#whistle"/></svg><span>Call Biscuit</span></button>
       <button id="sit" title="Ask Biscuit to sit or stand (Space)"><svg viewBox="0 0 24 24"><use href="#grass"/></svg><span>Sit down</span></button>
       <button id="roll" title="Roll over (R)"><svg viewBox="0 0 24 24"><use href="#flip"/></svg><span>Roll over</span></button>
+      <button id="sploot" title="Ask Biscuit to sploot or get up (X)" aria-keyshortcuts="X"><svg viewBox="0 0 24 24"><use href="#stretch"/></svg><span>Sploot</span></button>
     </nav>
   </footer>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog"><button class="close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#cross"/></svg></button></form>
     <h2 id="guide-title">How to play</h2>
     <p><svg viewBox="0 0 24 24"><use href="#hand"/></svg><span>Stroke Biscuit’s head, ears, back or rump. Try <strong>Roll over</strong> for a belly rub.</span></p>
-    <p><svg viewBox="0 0 24 24"><use href="#grass"/></svg><span>Choose <strong>Sit down</strong> to have Biscuit sit for ear scratches. Choose <strong>Stand up</strong> or start walking to get Biscuit moving again.</span></p>
+    <p><svg viewBox="0 0 24 24"><use href="#stretch"/></svg><span>Try <strong>Sit down</strong> for ear scratches or <strong>Sploot</strong> to see Biscuit stretch both back legs out. Tap the same button again or start walking to get Biscuit up.</span></p>
     <p><svg viewBox="0 0 24 24"><use href="#whistle"/></svg><span>Tap the ground to walk. Drag the scenery to look around. Use <strong>Call Biscuit</strong> to bring Biscuit back into view.</span></p>
-    <small>WASD to walk · ← → to turn · Space to sit<br>C to call · R to roll · P to pet · M for sound</small>
+    <small>WASD to walk · ← → to turn · C to call<br>Space to sit · R to roll · X to sploot<br>P to pet · M for sound</small>
   </dialog>
   <div id="splash" role="status"><img src="@biscuit" alt=""><strong>Pet the Corgi</strong><span>Finding Biscuit…</span></div>
   <audio id="ambience" src="@mp3" preload="none" loop></audio>
@@ -48,6 +49,7 @@
       <g id="whistle"><path d="M11 2.5v2M6 4 7.3 6M16 4l-1.3 2M8.5 9h4v2H15V9h7v5l-7.7 2a6 6 0 1 1-5.8-7Z"/><circle cx="8.5" cy="15" r="2.3"/></g>
       <g id="grass"><path d="M3 21h18M8 21q0-6-5-9 7 1 9 9m1-3q1-7 8-9-4 4-4 12"/><circle cx="10" cy="6.5" r="3"/></g>
       <g id="flip"><path d="M4 12a8 8 0 1 1 3 6.2M4 6v6h6"/></g>
+      <g id="stretch"><path d="M4 14Q3 5 4 4q2 0 5 4a12 12 0 0 1 6 0q3-4 5-4 1 1 0 10M8 13h.1m7.8 0h.1m-5 2h2M8 18h8"/><rect x="1" y="15" width="7" height="5" rx="2.5"/><rect x="16" y="15" width="7" height="5" rx="2.5"/></g>
       <g id="hand"><path d="M7 14V7a1.6 1.6 0 0 1 3.2 0v4-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v6a7 7 0 0 1-13 4l-3.5-5a1.7 1.7 0 0 1 2.5-2Z"/></g>
       <g id="cross"><path d="m6 6 12 12M18 6 6 18"/></g>
     </defs>

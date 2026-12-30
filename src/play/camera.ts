@@ -11,19 +11,20 @@ export function viewpoint() {
     halfWidth = camera.aspect * Math.tan((camera.fov * Math.PI) / 360)
     camera.updateProjectionMatrix()
   }
-  function update(player: Walk, { roll, sit }: Biscuit) {
+  function update(player: Walk, { roll, sit, sploot }: Biscuit) {
     const height = 0.48 + 0.009 * player.motion * Math.sin(player.stride)
     const { yaw } = player
     // Make room for the full length of the dog on a narrow screen.
-    const retreat = Math.max(0, 0.64 / halfWidth - 1.29) * roll + 0.12 * sit
+    const lying = roll + sploot
+    const retreat = Math.max(0, 0.64 / halfWidth - 1.29) * lying + 0.12 * sit
     const center = Math.max(0, 0.385 - halfWidth)
-    const shift = center * (1 - sit - roll) + 0.115 * roll + 0.13 * sit
+    const shift = center * (1 - sit - lying) + 0.115 * lying + 0.13 * sit
     camera.position.set(
       player.x - Math.sin(yaw) * retreat + Math.cos(yaw) * shift,
       height,
       player.z + Math.cos(yaw) * retreat + Math.sin(yaw) * shift,
     )
-    const extra = 0.045 * sit - 0.067 * roll + 0.095 * retreat
+    const extra = 0.045 * sit - 0.067 * lying + 0.095 * retreat
     camera.rotation.set(player.pitch + extra, -player.yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
   }

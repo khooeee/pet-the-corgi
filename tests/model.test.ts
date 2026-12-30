@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, Mesh, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 import { pose } from '../src/dog/animate.ts'
 import { model } from '../src/dog/model.ts'
 import { Biscuit } from '../src/play/biscuit.ts'
@@ -129,6 +129,41 @@ test('sitting lowers the haunches with both front paws planted and the head upri
   assert.ok(standing - rump() > 0.11 && Math.abs(rump()) < 0.02)
   assert.ok(rig.face.node.getWorldPosition(new Vector3()).y > 0.52)
   assert.ok(new Vector3(0, 1, 0).transformDirection(rig.face.node.matrixWorld).y > 0.95)
+})
+
+test('a sploot keeps the paws near the grass and both back feet stretched out in view', () => {
+  const rig = model(),
+    dog = new Biscuit(),
+    player = new Walk()
+  for (let i = 0; i < 180; i++) dog.update(1 / 60, player)
+  dog.call('sploot')
+  for (let i = 0; i < 60; i++) {
+    dog.update(1 / 60, player)
+    pose(rig, dog)
+    rig.root.updateMatrixWorld()
+    for (const { foot } of rig.legs) {
+      const bottom = new Box3().setFromObject(foot, true).min.y
+      assert.ok(Math.abs(bottom) < 0.012)
+    }
+  }
+  assert.ok(rig.body.position.y < 0.16)
+  assert.ok(rig.face.eyes.every((eye) => eye.open.visible))
+  const view = viewpoint()
+  for (const [w, h] of [
+    [375, 812],
+    [844, 390],
+    [1366, 768],
+  ]) {
+    view.resize(w, h)
+    view.update(player, dog)
+    for (const { foot, front } of rig.legs) {
+      const toes = foot.localToWorld(new Vector3(0, 0, 0.08))
+      const local = rig.body.worldToLocal(toes.clone())
+      assert.ok(front ? local.z > 0.4 : local.z < -0.5)
+      const tip = toes.project(view.camera)
+      assert.ok(Math.abs(tip.x) < 0.93 && Math.abs(tip.y) < 0.63)
+    }
+  }
 })
 
 test('the head rolls with the shoulders and rests just above the grass', () => {

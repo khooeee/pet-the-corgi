@@ -16,6 +16,7 @@ Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs off
 | Call Biscuit | Call Biscuit or tap Biscuit in the distance | C |
 | Ask Biscuit to sit or stand | Sit down or Stand up | Space |
 | Invite a belly rub | Roll over | R |
+| Stretch both back legs out or get up | Sploot or Get up | X |
 | Toggle birdsong | Speaker | M |
 
 ## Build
