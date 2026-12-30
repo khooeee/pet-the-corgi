@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh, Raycaster, Vector2, Vector3 } from 'three'
+import { Mesh, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 import { pose } from '../src/dog/animate.ts'
 import { model } from '../src/dog/model.ts'
 import { Biscuit } from '../src/play/biscuit.ts'
@@ -41,18 +41,19 @@ test('the dog faces the viewer within the phone and desktop frame and can be tou
     [1366, 768],
     [320, 670],
   ]) {
-    for (const seated of [false, true]) {
+    for (const command of ['stand', 'sit'] as const) {
       const { camera, resize, update } = viewpoint()
       const dog = new Biscuit(),
         player = new Walk()
-      player.seated = seated
+      dog.call(command)
       resize(w, h)
       for (let i = 0; i < 150; i++) {
         player.update(1 / 60)
         dog.update(1 / 60, player)
-        update(player, 0, 1 / 60)
+        update(player, dog)
       }
-      pose(rig, dog, player)
+      if (command === 'sit') assert.equal(dog.sit, 1)
+      pose(rig, dog)
       rig.root.updateMatrixWorld()
       for (const [i, ear] of rig.face.ears.entries()) {
         const tip = ear.localToWorld(new Vector3((2 * i - 1) * 0.079, 0.163, -0.01)).project(camera)
@@ -66,23 +67,24 @@ test('the dog faces the viewer within the phone and desktop frame and can be tou
   }
 })
 
-test('a rolled dog fits a narrow phone and its belly is reachable', () => {
+test('a rolled dog fits a phone and desktop frame and its belly is reachable', () => {
   const rig = model(),
     ray = new Raycaster()
-  for (const seated of [true, false]) {
+  for (const [w, h] of [
+    [375, 812],
+    [1366, 768],
+  ]) {
     const { camera, resize, update } = viewpoint()
     const dog = new Biscuit(),
       player = new Walk()
-    player.seated = seated
-    resize(375, 812)
-    dog.call()
-    dog.rolling = true
+    resize(w, h)
+    dog.call('roll')
     for (let i = 0; i < 300; i++) {
       player.update(1 / 60)
       dog.update(1 / 60, player)
-      update(player, dog.roll, 1 / 60)
+      update(player, dog)
     }
-    pose(rig, dog, player)
+    pose(rig, dog)
     rig.root.updateMatrixWorld()
     for (const end of [-0.49, 0.49]) {
       const point = rig.body.localToWorld(new Vector3(0, 0, end)).project(camera)
@@ -106,13 +108,64 @@ test('Biscuit accepts strokes on the soft cheek outline', () => {
   }
 })
 
+test('sitting lowers the haunches with both front paws planted and the head upright', () => {
+  const rig = model(),
+    dog = new Biscuit(),
+    player = new Walk()
+  for (let i = 0; i < 180; i++) dog.update(1 / 60, player)
+  pose(rig, dog)
+  const feet = rig.legs.filter((leg) => leg.front).map((leg) => leg.foot)
+  const planted = feet.map((foot) => foot.getWorldPosition(new Vector3()))
+  const rump = () => rig.body.localToWorld(new Vector3(0, -0.12, -0.32)).y
+  const standing = rump()
+  dog.call('sit')
+  for (let i = 0; i < 90; i++) {
+    dog.update(1 / 60, player)
+    pose(rig, dog)
+    for (const [j, foot] of feet.entries()) {
+      assert.ok(foot.getWorldPosition(new Vector3()).distanceTo(planted[j]) < 0.01)
+    }
+  }
+  assert.ok(standing - rump() > 0.11 && Math.abs(rump()) < 0.02)
+  assert.ok(rig.face.node.getWorldPosition(new Vector3()).y > 0.52)
+  assert.ok(new Vector3(0, 1, 0).transformDirection(rig.face.node.matrixWorld).y > 0.95)
+})
+
+test('the head rolls with the shoulders and rests just above the grass', () => {
+  const rig = model(),
+    dog = new Biscuit(),
+    player = new Walk()
+  const neutral = new Quaternion()
+  for (let i = 0; i < 180; i++) dog.update(1 / 60, player)
+  for (const command of ['roll', 'stand'] as const) {
+    dog.call(command)
+    for (let i = 0; i < 90; i++) {
+      dog.update(1 / 60, player)
+      pose(rig, dog)
+      const { node, ears } = rig.face
+      assert.ok(node.quaternion.angleTo(neutral) < 1.15)
+      const height = node.getWorldPosition(new Vector3()).y
+      assert.ok(height > 0.12)
+      for (const [index, ear] of ears.entries()) {
+        const tip = ear.localToWorld(new Vector3((2 * index - 1) * 0.079, 0.163, -0.01))
+        assert.ok(tip.y > 0)
+      }
+      if (dog.roll === 1) {
+        assert.ok(height < 0.17)
+        assert.ok(new Vector3(0, 1, 0).transformDirection(node.matrixWorld).y < -0.6)
+      }
+    }
+    assert.equal(dog.roll, command === 'roll' ? 1 : 0)
+  }
+})
+
 test('the jaw relaxes after a run and closes at rest', () => {
   const rig = model(),
     dog = new Biscuit(),
     player = new Walk()
   const opening = (frames: number) => {
     for (let i = 0; i < frames; i++) dog.update(1 / 60, player)
-    pose(rig, dog, player)
+    pose(rig, dog)
     return rig.face.jaw.rotation.x
   }
   const trot = opening(23)

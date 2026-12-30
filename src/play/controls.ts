@@ -10,8 +10,7 @@ export function controls(dog: Biscuit, player: Walk) {
     started = false
   let until = 0,
     met = false,
-    arrived = false,
-    formerSit = false
+    arrived = false
   const paused = () => guide.open || document.hidden
   function icon(id: string, href: string, title: string) {
     const b = button(id)
@@ -51,29 +50,24 @@ export function controls(dog: Biscuit, player: Walk) {
     document.body.append(el)
     setTimeout(() => el.remove(), 1050)
   }
-  function call() {
+  function command(action: Biscuit['command'], label: string) {
     start()
     player.stop()
     player.pitch = -0.142
-    dog.call()
+    dog.call(action)
     arrived = false
-    hint('Biscuit is coming')
+    hint(label)
+  }
+  function call() {
+    command('stand', 'Biscuit is coming')
   }
   function sit() {
-    start()
-    player.sit()
-    player.pitch = -0.142
-    dog.call()
-    hint(player.seated ? 'Sitting down' : 'Back on your feet')
+    if (dog.command === 'sit') command('stand', 'Stand up, Biscuit!')
+    else command('sit', 'Sit, Biscuit!')
   }
   function roll() {
-    start()
-    const down = !dog.rolling
-    if (down) call()
-    dog.rolling = down
-    dog.resting = false
-    dog.wait = 14
-    hint(down ? 'Roll over, Biscuit!' : 'Good dog!')
+    if (dog.command === 'roll') command('stand', 'Good dog!')
+    else command('roll', 'Roll over, Biscuit!')
   }
   function sound() {
     muted = !audio.paused
@@ -86,8 +80,8 @@ export function controls(dog: Biscuit, player: Walk) {
       call()
       return
     }
-    dog.stroke(dog.rolling ? 'belly' : 'ear', 0.45)
-    hint(dog.rolling ? 'Belly rubs' : 'Ear scratches')
+    dog.stroke(dog.roll > 0.5 ? 'belly' : 'ear', 0.45)
+    hint(dog.roll > 0.5 ? 'Belly rubs' : 'Ear scratches')
     heart(innerWidth / 2, innerHeight * 0.43)
   }
   guide.onclick = (e) => {
@@ -148,15 +142,13 @@ export function controls(dog: Biscuit, player: Walk) {
     b.querySelector('span')!.textContent = text
   }
   function update() {
-    if (formerSit !== player.seated) {
-      if (!player.seated && player.moving) dog.call()
-      formerSit = player.seated
-    }
-    toggle('sit', player.seated, player.seated ? 'Stand up' : 'Sit down')
-    toggle('roll', dog.rolling, dog.rolling ? 'Get up' : 'Roll over')
-    if (!dog.arriving && !arrived) {
+    const seated = dog.command === 'sit'
+    const rolling = dog.command === 'roll'
+    toggle('sit', seated, seated ? 'Stand up' : 'Sit down')
+    toggle('roll', rolling, rolling ? 'Get up' : 'Roll over')
+    if (!arrived && dog.settled) {
       arrived = true
-      if (met) hint(dog.rolling ? 'Try a belly rub' : 'Drag to pet Biscuit')
+      if (met) hint(rolling ? 'Try a belly rub' : 'Drag to pet Biscuit')
     }
     if (met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
   }

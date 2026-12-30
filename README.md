@@ -2,7 +2,7 @@
 
 <img src="assets/biscuit.png" width="140" alt="Biscuit">
 
-Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh corgi. Walk through the meadow, sit down for ear scratches or ask Biscuit to roll over for a belly rub.
+Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh corgi. Walk through the meadow or ask Biscuit to sit for ear scratches or roll over for a belly rub.
 
 ## Play
 
@@ -14,7 +14,7 @@ Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs off
 | Look around | Drag the scenery | Left and right |
 | Pet | Stroke Biscuit | P |
 | Call Biscuit | Call Biscuit or tap Biscuit in the distance | C |
-| Sit down or stand up | Sit down or Stand up | Space |
+| Ask Biscuit to sit or stand | Sit down or Stand up | Space |
 | Invite a belly rub | Roll over | R |
 | Toggle birdsong | Speaker | M |
 
