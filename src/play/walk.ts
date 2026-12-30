@@ -6,21 +6,14 @@ export class Walk implements Walker {
   z = 0
   yaw = 0
   pitch = -0.142
-  seated = false
   target?: { x: number; z: number }
   keys = new Set<string>()
-  height = 0.48
   stride = 0
   motion = 0
-  get moving() {
-    return !!this.target || this.keys.size > 0
-  }
+  moving = false
 
-  sit() {
-    this.seated = !this.seated
-    this.stop()
-  }
   stop() {
+    this.moving = false
     this.target = undefined
     this.keys.clear()
   }
@@ -30,7 +23,6 @@ export class Walk implements Walker {
   }
   go(x: number, z: number) {
     if (distance(this, { x, z }) > 0.08) {
-      this.seated = false
       this.target = { x, z }
     }
   }
@@ -42,7 +34,6 @@ export class Walk implements Walker {
     let r = pressed('KeyD') - pressed('KeyA')
     if (f || r) {
       this.target = undefined
-      this.seated = false
     } else if (this.target) {
       const dir = Math.atan2(this.target.x - this.x, this.z - this.target.z) - this.yaw
       f = Math.cos(dir)
@@ -59,7 +50,7 @@ export class Walk implements Walker {
       this.target = undefined
     }
     this.stride += dt * 9
-    this.motion = damp(this.motion, f || r ? 1 : 0, 9, dt)
-    this.height = damp(this.height, this.seated ? 0.346 : 0.48, 5, dt)
+    this.moving = !!(f || r)
+    this.motion = damp(this.motion, this.moving ? 1 : 0, 9, dt)
   }
 }

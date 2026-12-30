@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Biscuit, distance } from '../src/play/biscuit.ts'
 import { Walk } from '../src/play/walk.ts'
+import { wrap } from '../src/math.ts'
 
 function visit() {
   const player = new Walk(),
@@ -32,8 +33,7 @@ test('Biscuit can come around the player, including from directly behind', () =>
 
 test('a roll requested at a distance waits until the dog is in reach', () => {
   const { player, dog, advance } = visit()
-  dog.call()
-  dog.rolling = true
+  dog.call('roll')
   advance(40)
   assert.equal(dog.roll, 0)
   advance(200)
@@ -41,7 +41,7 @@ test('a roll requested at a distance waits until the dog is in reach', () => {
   assert.ok(distance(player, dog) < 1.4)
   dog.stroke('belly', 0.7)
   advance(3)
-  assert.ok(dog.pet > 0 && dog.joy > 0.6 && dog.rolling)
+  assert.ok(dog.pet > 0 && dog.joy > 0.6 && dog.command === 'roll')
   dog.call()
   advance(90)
   assert.ok(dog.roll < 0.01 && dog.pet === 0)
@@ -62,20 +62,63 @@ test('resting dog wakes up and reacts to a scratch, then settles', () => {
   assert.ok(dog.side < 0)
 })
 
-test('sitting brings the dog closer, walking stands up and the dog follows', () => {
-  const { dog, player, advance } = visit()
-  advance(120)
-  player.sit()
+test('Biscuit sits in place without steering from side to side and stays until released', () => {
+  const { dog, advance } = visit()
+  advance(180)
+  const start = { x: dog.x, z: dog.z }
+  dog.call('sit')
+  let turn = 0
+  for (let i = 0; i < 90; i++) {
+    const yaw = dog.yaw
+    advance(1)
+    turn += Math.abs(wrap(dog.yaw - yaw))
+    assert.ok(distance(dog, start) < 0.001)
+  }
+  assert.ok(turn < 0.01)
+  assert.equal(dog.sit, 1)
+  dog.stroke('back', 0.5)
+  advance(1200)
+  assert.equal(dog.sit, 1)
+  assert.equal(dog.rest, 0)
   dog.call()
-  advance(150)
-  assert.ok(distance(dog, player) < 1.1)
-  assert.ok(player.height < 0.36)
+  advance(60)
+  assert.equal(dog.sit, 0)
+})
+
+test('Biscuit finishes approaching before sitting and stands to follow a walk', () => {
+  const { dog, player, advance } = visit()
+  dog.call('sit')
+  advance(30)
+  assert.equal(dog.sit, 0)
+  advance(180)
+  assert.equal(dog.sit, 1)
   player.go(3, 4)
   advance(550)
-  assert.equal(player.seated, false)
+  assert.equal(dog.sit, 0)
+  assert.equal(dog.command, 'stand')
   assert.ok(!player.moving)
   assert.ok(distance(player, { x: 3, z: 4 }) < 0.08)
   assert.ok(distance(dog, player) < 2.1)
+})
+
+test('switching tricks passes through standing, even after an interrupted roll', () => {
+  const { dog, advance } = visit()
+  advance(180)
+  for (const action of ['sit', 'roll', 'sit'] as const) {
+    dog.call(action)
+    for (let frame = 0; frame < 120; frame++) {
+      advance(1)
+      assert.equal(dog.sit * dog.roll, 0)
+    }
+    assert.equal(dog[action], 1)
+  }
+  dog.call('roll')
+  advance(64)
+  assert.ok(dog.roll > 0 && dog.roll < 1)
+  dog.call('sit')
+  advance(90)
+  assert.equal(dog.sit, 1)
+  assert.equal(dog.roll, 0)
 })
 
 test('a long walk stays within the meadow and a call still works at the edge', () => {

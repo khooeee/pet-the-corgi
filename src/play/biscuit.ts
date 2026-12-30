@@ -2,8 +2,12 @@ import { clamp, damp, wrap } from '../math.ts'
 import type { Zone } from '../dog/pelt.ts'
 
 type Point = { x: number; z: number }
-export type Walker = Point & { yaw: number; seated: boolean }
+export type Walker = Point & { yaw: number; moving: boolean }
+// Both tricks start from standing. Switching tricks passes back through that pose.
+const postures = { sit: -1, stand: 0, roll: 1 }
+type Command = keyof typeof postures
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
+const smooth = (t: number) => t * t * (3 - 2 * t)
 
 export class Biscuit {
   x = -0.07
@@ -16,8 +20,8 @@ export class Biscuit {
   rest = 0
   resting = false
   arriving = true
-  roll = 0
-  rolling = false
+  command: Command = 'stand'
+  private posture = 0
   side = 0
   zone: Zone = 'head'
   joy = 0
@@ -25,8 +29,19 @@ export class Biscuit {
   look = 0
   tilt = 0
 
-  call() {
-    this.rolling = this.resting = false
+  get settled() {
+    return !this.arriving && this.posture === postures[this.command]
+  }
+  get sit() {
+    return smooth(Math.max(0, -this.posture))
+  }
+  get roll() {
+    return smooth(Math.max(0, this.posture))
+  }
+
+  call(command: Command = 'stand') {
+    this.command = command
+    this.resting = false
     this.wait = 12
     this.side = 0
     this.arriving = true
@@ -39,7 +54,7 @@ export class Biscuit {
     this.resting = false
     this.joy = clamp(this.joy + amount)
     this.tilt = zone === 'ear' ? 0.22 : 0.08
-    if (zone === 'back' || zone === 'rump') this.side = 3
+    if (this.command === 'stand' && (zone === 'back' || zone === 'rump')) this.side = 3
   }
 
   update(dt: number, player: Walker) {
@@ -50,35 +65,42 @@ export class Biscuit {
     this.joy = Math.max(0, this.joy - dt * 0.17)
     this.tilt = damp(this.tilt, 0, 3, dt)
     const near = distance(this, player)
-    if (!this.arriving && (near > 2.1 || near < 0.86)) this.call()
-    if (this.wait <= 0 && !this.rolling && !this.arriving) {
+    const outOfReach = !this.arriving && (near > 2.1 || near < 0.86)
+    if (outOfReach || (this.command !== 'stand' && player.moving)) this.call()
+    if (this.wait <= 0 && this.command === 'stand' && !this.arriving) {
       this.resting = !this.resting
       this.wait = this.resting ? 6 : 18
     }
-    const forward = player.seated ? 1.025 : 1.29
-    const side = player.seated ? 0.105 : 0.15
+    const forward = 1.29
+    const side = 0.15
     const goal = {
       x: player.x + Math.sin(player.yaw) * forward + Math.cos(player.yaw) * side,
       z: player.z - Math.cos(player.yaw) * forward + Math.sin(player.yaw) * side,
     }
     const remaining = distance(this, goal)
     if (remaining < 0.052) this.arriving = false
-    this.roll = damp(this.roll, this.rolling && !this.arriving ? 1 : 0, 4.2, dt)
     this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
-
     const angle = Math.atan2(player.x - this.x, player.z - this.z)
-    const walk = this.arriving && this.roll < 0.14 && this.rest < 0.22 && !this.pet
-    let yaw = angle - (this.rolling ? 1.36 : this.side > 0 ? 1.15 : 0.72)
+    const facing = angle - (this.side > 0 ? 1.15 : 0.72)
+    const turning = this.posture === 0 && Math.abs(wrap(facing - this.yaw)) > 0.08
+    const ready = !this.arriving && !turning && this.speed < 0.1 && this.rest < 0.06
+    const target = ready ? postures[this.command] : 0
+    this.posture += clamp(target - this.posture, -dt * 1.3, dt * 1.3)
+
+    const walk = this.arriving && this.posture === 0 && this.rest < 0.22 && !this.pet
+    let yaw = facing - 0.31 * this.roll
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
       // Approach from the side if the viewer is between Biscuit and the destination.
       const ahead = wrap(yaw - angle)
-      if (near < 1.26 && Math.cos(ahead) > 0.02) {
+      const along = near * Math.cos(ahead)
+      if (near < 1.26 && along > 0 && along < remaining) {
         const tangent = Math.acos(clamp((near - 0.76) * 1.3))
         yaw = angle + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    this.yaw = wrap(this.yaw + damp(0, wrap(yaw - this.yaw), walk ? 10 : 5.5, dt))
+    const turn = damp(0, wrap(yaw - this.yaw), walk ? 10 : 5.5, dt)
+    this.yaw = wrap(this.yaw + clamp(turn, -dt * 4.5, dt * 4.5))
     const speed = walk ? Math.min(remaining * 4, 2.45) * clamp(Math.cos(yaw - this.yaw)) : 0
     this.speed = damp(this.speed, speed, 11, dt)
     if (walk) {

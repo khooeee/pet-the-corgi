@@ -1,5 +1,5 @@
 import { PerspectiveCamera } from 'three'
-import { damp } from '../math.ts'
+import type { Biscuit } from './biscuit.ts'
 import type { Walk } from './walk.ts'
 
 export function viewpoint() {
@@ -11,22 +11,19 @@ export function viewpoint() {
     halfWidth = camera.aspect * Math.tan((camera.fov * Math.PI) / 360)
     camera.updateProjectionMatrix()
   }
-  let extra = 0,
-    retreat = 0,
-    shift = 0
-  function update(player: Walk, roll: number, dt: number) {
-    const height = player.height + 0.009 * player.motion * Math.sin(player.stride)
-    const { yaw, seated } = player
+  function update(player: Walk, { roll, sit }: Biscuit) {
+    const height = 0.48 + 0.009 * player.motion * Math.sin(player.stride)
+    const { yaw } = player
     // Make room for the full length of the dog on a narrow screen.
-    const reach = seated ? 1.025 : 1.29
-    retreat = damp(retreat, Math.max(0, 0.615 / halfWidth - reach) * roll, 7, dt)
-    shift = damp(shift, (seated ? 0.105 : 0.15) * roll, 7, dt)
+    const retreat = Math.max(0, 0.64 / halfWidth - 1.29) * roll + 0.12 * sit
+    const center = Math.max(0, 0.385 - halfWidth)
+    const shift = center * (1 - sit - roll) + 0.115 * roll + 0.13 * sit
     camera.position.set(
       player.x - Math.sin(yaw) * retreat + Math.cos(yaw) * shift,
       height,
       player.z + Math.cos(yaw) * retreat + Math.sin(yaw) * shift,
     )
-    extra = damp(extra, (seated ? 0.15 : 0) - 0.136 * roll + 0.109 * retreat, 5, dt)
+    const extra = 0.045 * sit - 0.067 * roll + 0.095 * retreat
     camera.rotation.set(player.pitch + extra, -player.yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
   }

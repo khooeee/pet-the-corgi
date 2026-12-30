@@ -92,7 +92,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
     oval(foot, '#523534', i * 0.021, -0.012, 0.049 - Math.abs(i) * 0.006, 0.009, 0.005, 0.012)
     oval(foot, '#c5b9a5', i * 0.019, 0.003, 0.071 - Math.abs(i) * 0.003, 0.007, 0.007, 0.012)
   }
-  return { hip, shin, foot, s, front }
+  return { hip, shin, foot, s, front, anchor: hip.position.clone() }
 }
 
 export function model() {
