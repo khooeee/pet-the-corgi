@@ -135,3 +135,44 @@ test('a long walk stays within the meadow and a call still works at the edge', (
   advance(720)
   assert.ok(!player.moving)
 })
+
+test('Biscuit eases into a slower trot and keeps step with the distance traveled', () => {
+  for (const fps of [20, 60, 120]) {
+    const player = new Walk(),
+      dog = new Biscuit()
+    let meters = 0,
+      peak = 0,
+      elapsed = 0
+    while (dog.arriving && elapsed < 2) {
+      const previous = { x: dog.x, z: dog.z }
+      dog.update(1 / fps, player)
+      meters += distance(previous, dog)
+      peak = Math.max(peak, dog.speed)
+      elapsed += 1 / fps
+    }
+    assert.ok(elapsed > 1.1 && elapsed < 1.35)
+    assert.ok(peak > 1.9 && peak <= 2)
+    assert.ok(dog.speed < 0.5)
+    assert.ok(Math.abs(dog.step - meters * 13.8) < 1e-6)
+  }
+})
+
+test('idle smiles are brief and spaced apart, with a relaxed mouth during naps', () => {
+  const { dog, advance } = visit()
+  let smiling = 0,
+    smiles = 0,
+    lastSmile = -Infinity
+  for (let i = 0; i < 60 * 60; i++) {
+    const before = dog.smile
+    advance(1)
+    if (!before && dog.smile) {
+      assert.ok(dog.time - lastSmile >= 10)
+      lastSmile = dog.time
+      smiles++
+    }
+    if (dog.smile) smiling++
+    if (dog.rest > 0.8 || dog.arriving) assert.equal(dog.smile, 0)
+  }
+  assert.ok(smiles >= 2)
+  assert.ok(smiling < 60 * 18)
+})

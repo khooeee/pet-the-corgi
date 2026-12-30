@@ -175,3 +175,31 @@ test('the jaw relaxes after a run and closes at rest', () => {
   assert.ok(idle < 0.04)
   assert.ok(sleep < 0.001)
 })
+
+test('a scratch brings out a rounded tongue briefly and rolling tucks it away', () => {
+  const rig = model(),
+    dog = new Biscuit(),
+    player = new Walk()
+  const { tongue, jaw } = rig.face
+  function advance(frames: number) {
+    for (let i = 0; i < frames; i++) dog.update(1 / 60, player)
+    pose(rig, dog)
+  }
+  dog.call('sit')
+  advance(180)
+  assert.ok(!tongue.visible)
+  dog.stroke('ear', 0.6)
+  advance(6)
+  assert.ok(!tongue.visible && jaw.rotation.x > 0.05)
+  advance(30)
+  assert.ok(tongue.visible && jaw.rotation.x > 0.22)
+  const tip = tongue.getVertexPosition(tongue.geometry.attributes.position.count - 1, new Vector3())
+  assert.ok(tip.y < -0.14 && tip.z > 0.2)
+  dog.call('roll')
+  advance(30)
+  assert.ok(!tongue.visible && jaw.rotation.x < 0.08)
+  advance(160)
+  dog.stroke('belly', 1)
+  advance(30)
+  assert.ok(!tongue.visible)
+})
