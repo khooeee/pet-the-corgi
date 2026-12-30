@@ -56,17 +56,12 @@ button:focus-visible{outline:3px solid #fdba5a;outline-offset:2px}
 footer{bottom:var(--safe);flex-direction:column;gap:17px}
 nav{display:flex;align-items:center;gap:2px;padding:6px;border-radius:40px;pointer-events:auto}
 nav button{height:48px;padding:0 18px}
-nav i{height:24px;width:1px;background:#fff6;margin:0 5px}
-#pick{padding:0 11px 0 4px;font-size:18px}
-#pick img,#pack img{background:#fce1a4;border-radius:50%;width:40px;height:40px;object-fit:cover}
-#pick svg{width:18px;height:18px}
 #tip{display:flex;align-items:center;gap:8px;text-shadow:0 2px 7px #1f1605,0 1px 2px #1f16055c;
   font-size:16px;font-weight:750;transition:opacity .4s}
 #tip svg{width:21px;height:21px;filter:drop-shadow(0 1px 3px #1f16058f)}
 nav button[aria-pressed="true"]{background:var(--cream);color:#483d29}
 @media(hover:hover){
   nav button:hover,#tools button:hover{color:#44391e;background:var(--cream)}
-  #pack button:hover{transform:translateY(-3px);background:#eee7cf}
   .close:hover{background:#dfdac6}
 }
 dialog{
@@ -76,12 +71,6 @@ dialog{
 dialog::backdrop{background:#1b251957;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 h2{font-size:29px;margin:0 36px 22px 0}
 .close{position:absolute;right:20px;top:22px;background:#efebda;width:38px;height:38px}
-#pack{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#pack button{flex-direction:column;padding:9px 0;font-size:15px;border-radius:16px}
-#pack img{width:100%;height:auto;max-width:68px}
-#pack button:nth-child(2) img{background:#cfddb9}
-#pack button:nth-child(3) img{background:#beddea}
-#pack button:nth-child(4) img{background:#ffd5b9}
 p{display:flex;gap:16px;font-size:16px;line-height:1.42;font-weight:550}
 p svg{color:#916534}
 small{display:block;border-top:1px solid #41392629;padding-top:16px;line-height:1.65}
@@ -95,22 +84,17 @@ small{display:block;border-top:1px solid #41392629;padding-top:16px;line-height:
   #tools{gap:7px}
   #tools button{width:38px;height:38px}
   #full{display:none}
-  nav{width:min(calc(100% - 22px),430px);justify-content:space-evenly;padding:5px}
-  nav button{padding:0;flex-direction:column;gap:2px;font-size:12px;height:54px;width:22%;border-radius:24px}
-  #pick{flex-direction:row;gap:3px;padding:0 2px;width:32%;font-size:14px}
-  #pick img{width:29px;height:29px}
-  #pick svg{width:14px}
-  nav i{margin:0}
+  nav{width:min(calc(100% - 22px),380px);justify-content:space-evenly;padding:5px}
+  nav button{padding:0;flex-direction:column;gap:2px;font-size:12px;height:54px;width:32%;border-radius:24px}
   #tip{font-size:14px}
   dialog{padding:24px 18px}
   footer{gap:12px;bottom:max(13px,env(safe-area-inset-bottom))}
 }
-@media(max-width:360px){#pick img{display:none}h1{font-size:22px}}
+@media(max-width:360px){h1{font-size:22px}}
 @media(max-height:510px){
   header{top:max(9px,env(safe-area-inset-top))}
   footer{bottom:8px;gap:4px}
   nav button{height:38px}
-  #pick img{height:34px;width:34px}
   #tip{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.heart{display:none}*{transition:none!important}}

@@ -24,9 +24,9 @@ const assets = {
   js: js.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script'),
   css,
   mp3: await data('assets/meadow.mp3', 'audio/mpeg'),
+  biscuit: await data('assets/biscuit.png', 'image/png'),
   jpg: await data('assets/meadow.jpg', 'image/jpeg'),
 }
-for (let i = 0; i < 4; i++) assets['corgi' + i] = await data('assets/corgi-' + i + '.png', 'image/png')
 const html =
   (await text('index.html')).replace(/@(\w+)/g, (_, name) => {
     if (!(name in assets)) throw new Error('Unknown asset ' + name)

@@ -26,7 +26,7 @@ export function viewpoint() {
       height,
       player.z + Math.cos(yaw) * retreat + Math.sin(yaw) * shift,
     )
-    extra = damp(extra, (seated ? 0.115 : 0) - 0.136 * roll + 0.109 * retreat, 5, dt)
+    extra = damp(extra, (seated ? 0.15 : 0) - 0.136 * roll + 0.109 * retreat, 5, dt)
     camera.rotation.set(player.pitch + extra, -player.yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
   }

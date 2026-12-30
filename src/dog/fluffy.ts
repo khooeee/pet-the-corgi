@@ -1,46 +1,65 @@
 import { clamp } from '../math.ts'
 import type { Brush } from './groom.ts'
 
-// Biscuit's long outer coat. Neighbouring hairs follow the same locks, while
-// the short coat underneath stays visible around the eyes, nose and feet.
+// Comb adjacent strands in the same direction. A shallow wave breaks up the
+// outline of the ruff while keeping the forehead, muzzle and legs smooth.
 const cheeks: Brush = ({ x, y, z }, n, hair, color) => {
   const side = Math.abs(x)
-  const ruff = clamp((side - 0.086) * 25) * clamp((0.072 - y) * 13)
-  const wave = Math.sin(y * 157 + 26 * z + Math.sin(x * 90))
-  const fringe = clamp((0.085 - z) * 22)
-  const blaze = 0.016 + 0.003 * Math.sin(y * 66) + 0.024 * Math.exp(-((y + 0.03) ** 2) / 0.0018)
-  if (z > 0.05 || y > 0.08) color.x = Math.max(color.x, clamp((blaze - side) * 200 + 0.5))
-  color.x = Math.max(color.x, clamp((side * 0.26 - y - 0.052 + 0.003 * wave) * 150))
-  const outward = 1 - clamp((0.044 - y) * 6)
-  hair.set(x * 6, 1.46 * outward - 0.94 + 0.18 * wave, -0.46)
-  hair.setLength(0.005 + 0.014 * fringe + ruff * (0.039 + 0.006 * wave))
+  const wave = Math.sin(144 * y + 38 * z + Math.sin(x * 72))
+  const blaze = 0.0095 + 0.002 * Math.sin(45 * y) + 0.027 * Math.exp(-((y + 0.017) ** 2) / 0.0017)
+  const bib = -0.046 + 0.66 * side - 0.047 * clamp((side - 0.077) * 23) + 0.004 * wave
+  const front = clamp((z + 0.022) * 22)
+  const white = clamp(0.5 + Math.max(bib - y, z > 0.037 || y > 0.095 ? blaze - side : -1) * 112)
+  const brow = Math.exp(-((side - 0.054) ** 2 / 0.00046 + (y - 0.066) ** 2 / 0.00014)) * front
+  const lid = Math.exp(-((side - 0.055) ** 2 / 0.00065 + (y - 0.031) ** 2 / 0.00045)) * front
+  const shade =
+    1 - 0.75 * lid - 0.24 * clamp((-y - 0.03) * 14) - 0.23 * clamp((0.083 - side) * 34) * clamp(-y * 17) * front
+  color.set(Math.max(white, 0.52 * brow), clamp(0.21 + side * 3.4 + lid * 0.62 - z * 3.6), 0, shade)
+  const fringe = clamp((side - 0.067) * 21) * clamp((0.051 - y) * 10)
+  hair
+    .set(x * 6.4, Math.tanh((y - 0.006) * 33) * 0.83 - 0.23 + 0.12 * wave, -0.82)
+    .setLength(0.008 + fringe * (0.023 + 0.005 * wave) + clamp((0.06 - z) * 9) * 0.011)
 }
 
-const ears: Brush = ({ x, y }, n, hair, color) => {
-  const tuft = clamp((0.104 - y) * 14)
-  hair.set(6 * x, 0.9, -0.45).setLength(0.009 + 0.027 * tuft)
-  color.x = Math.max(color.x, tuft * clamp(n.z))
+const ears: Brush = ({ x, y, z }, n, hair, color) => {
+  const t = y / 0.163
+  const width = 0.057 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(t), 0.83)), 0.46) * (1.1 - 0.39 * t)
+  const u = Math.abs(Math.abs(x) - (0.079 * t + 0.008 * Math.sin(t * Math.PI)))
+  const rim =
+    clamp((width - u - 0.006) * 250) * clamp(n.z * 3) * clamp((0.924 - t) * 16) * clamp((t - 0.118) * 11)
+  const hollow = clamp(-z * 67 + 0.54) * rim
+  const depth = hollow * clamp((0.75 - t) * 2.4)
+  color.set(rim * 0.87, 0.82, clamp(0.13 * rim + depth * 1.32), 1 - depth * 0.82)
+  hair
+    .set(-0.51 * Math.sign(x) + 0.21 * Math.sin(106 * y), 0.78, -0.22)
+    .setLength(0.005 + 0.015 * rim * clamp((0.86 - t) * 2.4))
 }
 
 const body: Brush = ({ x, y, z }, n, hair, color) => {
   const chest = clamp((z - 0.08) * 8)
   const rump = clamp((-z - 0.18) * 8)
-  const wave = Math.sin(z * 118 + 26 * y + Math.sin(x * 69 + y * 58))
-  const bib = clamp((z - 0.121 - y * 0.43 + 0.007 * wave) * 62)
-  color.x = Math.max(color.x, bib, clamp((-y - 0.049 + wave * 0.005) * 46))
-  const tuck = clamp((-0.05 - y) * 12)
-  const length = 0.048 + chest * 0.029 + rump * 0.018 + 0.009 * wave - 0.027 * tuck
-  hair.set(2.6 * x + 0.18 * wave, -0.86, -0.89 + chest * 1.18 + wave * 0.17).setLength(length)
+  const wave = Math.sin(z * 91 + 20 * y + Math.sin(x * 64 + y * 54))
+  const bib = z - 0.193 - y * 0.33 + 0.012 * wave
+  const belly = -0.058 - y + 0.012 * Math.cos(18 * z)
+  const white = clamp(0.5 + Math.max(bib, belly) * 33)
+  const shadow = chest * clamp((y + 0.014) * 12) * clamp(1 - Math.abs(x) * 6)
+  const fold = chest * clamp(1 - Math.abs(z - 0.25 - y * 0.48) * 22)
+  const neck = clamp((z - 0.12) * 6) * Math.exp(-(((y - 0.04 + (z - 0.35) * 0.48) / 0.025) ** 2))
+  const shade = 1 - shadow * 0.34 - 0.18 * fold - 0.28 * neck - 0.21 * clamp((-y - 0.064) * 12)
+  color.set(white, clamp(0.33 - 0.48 * y - 0.15 * z + 0.06 * wave), 0, shade)
+  const length =
+    (0.032 + chest * 0.024 + rump * 0.014 + 0.006 * wave - 0.016 * clamp((-y - 0.06) * 12)) * (1 - 0.82 * neck)
+  hair.set(x * 2.3 + 0.23 * wave, -0.87, -0.94 + chest * 1.11 + 0.18 * wave).setLength(length)
 }
 
 const legs: Brush = ({ x, y, z }, n, hair, color) => {
-  const fringe = clamp((0.026 - z) * 12)
-  color.x = Math.max(color.x, clamp((-y - 0.064 + z * 0.42) * 42))
-  hair.set(x * 4, -1, -0.66).setLength(0.021 + 0.038 * fringe)
+  color.set(clamp((-y - 0.052 + z * 0.64) * 25), 0.29, 0, 0.71 + 0.27 * clamp(-y * 11))
+  hair.set(x * 4, -1, -0.66).setLength(0.016 + 0.021 * clamp((0.026 - z) * 12))
 }
 
-const tail: Brush = (p, n, hair) => {
-  hair.set(p.x * 16, 0.38, -1).setLength(0.027)
+const tail: Brush = (p, n, hair, color) => {
+  color.set(clamp((-0.073 - p.z) * 70), 0.24, 0, 1)
+  hair.set(p.x * 14, 0.29, -1).setLength(0.025)
 }
 
 export const fluffy = { cheeks, ears, body, legs, tail }
