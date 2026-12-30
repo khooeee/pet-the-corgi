@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#424831">
+  <title>Pet the Corgi</title>
+  <meta name="description" content="Spend a quiet afternoon in an English meadow with four friendly corgis.">
+  <link rel="icon" href="@corgi0">
+  <style>@css</style>
+</head>
+<body>
+  <canvas aria-label="Corgi meadow. Drag on a dog to pet it, drag the grass to look around, or tap the ground to walk."></canvas>
+  <div class="shade"></div>
+  <header>
+    <h1><svg viewBox="0 0 32 32" class="paw"><ellipse cx="5" cy="13" rx="3.4" ry="4.8" transform="rotate(-25 5 13)"/><ellipse cx="12" cy="7" rx="3.6" ry="5.1" transform="rotate(-10 12 7)"/><ellipse cx="21" cy="7" rx="3.6" ry="5.1" transform="rotate(12 21 7)"/><ellipse cx="28" cy="14" rx="3.2" ry="4.7" transform="rotate(25 28 14)"/><path d="M16 13C11 13 3 22 5 27S14 28 16 28 26 32 28 26 21 13 16 13"/></svg>Pet the Corgi</h1>
+    <div id="tools">
+      <button id="sound" aria-label="Turn on sound" title="Turn on sound"><svg viewBox="0 0 24 24"><use href="#silent"/></svg></button>
+      <button id="full" aria-label="Enter full screen" title="Enter full screen"><svg viewBox="0 0 24 24"><use href="#expand"/></svg></button>
+      <button id="help" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><path d="M9 8a3.3 3.3 0 1 1 5.5 2.4C13 11.5 12 11.8 12 14"/><circle cx="12" cy="18" r=".42"/></svg></button>
+    </div>
+  </header>
+  <footer>
+    <div id="tip" aria-live="polite"><svg viewBox="0 0 24 24"><use href="#hand"/></svg><span>Drag to pet Biscuit</span></div>
+    <nav aria-label="Meadow controls">
+      <button id="pick" aria-label="Choose a corgi" title="Choose a corgi">
+        <img src="@corgi0" alt=""><span>Biscuit</span><svg viewBox="0 0 24 24"><path d="m7 14 5-5 5 5"/></svg>
+      </button>
+      <i></i>
+      <button id="call" title="Call over (C)"><svg viewBox="0 0 24 24"><use href="#whistle"/></svg><span>Call</span></button>
+      <button id="sit" title="Sit down or stand up (Space)"><svg viewBox="0 0 24 24"><use href="#grass"/></svg><span>Sit down</span></button>
+      <button id="roll" title="Roll over (R)"><svg viewBox="0 0 24 24"><use href="#flip"/></svg><span>Roll over</span></button>
+    </nav>
+  </footer>
+  <dialog id="dogs" aria-labelledby="dog-title">
+    <form method="dialog"><button class="close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#cross"/></svg></button></form>
+    <h2 id="dog-title">Call a corgi</h2>
+    <div id="pack">
+      <button><img src="@corgi0" alt="">Biscuit</button>
+      <button><img src="@corgi1" alt="">Pepper</button>
+      <button><img src="@corgi2" alt="">Honey</button>
+      <button><img src="@corgi3" alt="">Maple</button>
+    </div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button class="close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#cross"/></svg></button></form>
+    <h2 id="guide-title">How to play</h2>
+    <p><svg viewBox="0 0 24 24"><use href="#hand"/></svg><span>Stroke a corgi’s head, ears, back or rump. Try <strong>Roll over</strong> for a belly rub.</span></p>
+    <p><svg viewBox="0 0 24 24"><use href="#grass"/></svg><span>Tap the ground to walk. Drag the scenery to look around. Sit down for a closer view.</span></p>
+    <p><svg viewBox="0 0 24 24"><use href="#whistle"/></svg><span>Tap a distant corgi or choose a name to call a new friend over.</span></p>
+    <small>WASD to walk · ← → to turn · Space to sit<br>C to call · R to roll · P to pet · M for sound</small>
+  </dialog>
+  <div id="splash" role="status"><img src="@corgi0" alt=""><strong>Pet the Corgi</strong><span>Finding Biscuit…</span></div>
+  <audio id="ambience" src="@mp3" preload="none" loop></audio>
+  <img hidden id="landscape" src="@jpg" alt="">
+  <svg class="symbols" aria-hidden="true">
+    <defs>
+      <g id="silent"><path d="M11 4 5.5 9H2v6h3.5l5.5 5zM16 9l6 6m0-6-6 6"/></g>
+      <g id="loud"><path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15 9q3 3 0 6m3-9q6 6 0 12"/></g>
+      <g id="expand"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></g>
+      <g id="shrink"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></g>
+      <g id="whistle"><path d="M11 2.5v2M6 4 7.3 6M16 4l-1.3 2M8.5 9h4v2H15V9h7v5l-7.7 2a6 6 0 1 1-5.8-7Z"/><circle cx="8.5" cy="15" r="2.3"/></g>
+      <g id="grass"><path d="M3 21h18M8 21q0-6-5-9 7 1 9 9m1-3q1-7 8-9-4 4-4 12"/><circle cx="10" cy="6.5" r="3"/></g>
+      <g id="flip"><path d="M4 12a8 8 0 1 1 3 6.2M4 6v6h6"/></g>
+      <g id="hand"><path d="M7 14V7a1.6 1.6 0 0 1 3.2 0v4-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v6a7 7 0 0 1-13 4l-3.5-5a1.7 1.7 0 0 1 2.5-2Z"/></g>
+      <g id="cross"><path d="m6 6 12 12M18 6 6 18"/></g>
+    </defs>
+  </svg>
+  <script>@js</script>
+</body>
+</html>
