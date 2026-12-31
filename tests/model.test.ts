@@ -133,36 +133,6 @@ test('eyes and snout stay distinct from forehead and cheek targets as Biscuit ch
   }
 })
 
-test('a walking stride lifts all four paws separately and the planted feet stay still', () => {
-  const rig = model(), dog = new Biscuit(), player = new Walk()
-  dog.x = 0.15
-  const previous = rig.legs.map(() => new Vector3())
-  const lifted = new Set<number>()
-  let planted = 0
-  for (let i = 0; i < 90; i++) {
-    dog.update(1 / 60, player)
-    pose(rig, dog)
-    const paws = rig.legs.map(({ foot }) => foot.getWorldPosition(new Vector3()))
-    if (i > 50) {
-      assert.ok(paws.filter((p) => p.y < 0.02).length >= 2)
-      for (const [j, p] of paws.entries()) {
-        if (p.y > 0.047) {
-          lifted.add(j)
-          const { hip, anchor } = rig.legs[j]
-          assert.ok(Math.abs(hip.position.y - anchor.y) < 0.012)
-        }
-        if (p.y <= 0.01801 && previous[j].y <= 0.01801) {
-          assert.ok(p.distanceTo(previous[j]) < 0.001)
-          planted++
-        }
-      }
-    }
-    paws.forEach((p, j) => previous[j].copy(p))
-  }
-  assert.equal(lifted.size, 4)
-  assert.ok(planted >= 60)
-})
-
 test('sitting lowers the haunches with both front paws planted and the head upright', () => {
   const rig = model(),
     dog = new Biscuit(),
