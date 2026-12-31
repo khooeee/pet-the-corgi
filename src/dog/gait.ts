@@ -38,6 +38,9 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   // Keep each paw on its own side as the chest comes up and he pivots home.
   const arcLimit = front ? 0.23 : 0.13
   target.applyAxisAngle(up, skid || dog.fetch.phase === 'return' ? arcLimit * Math.tanh(turn / arcLimit) : turn)
+  const pivot = dog.fetch.turnHome
+  if (pivot) foot.rotation.y += pivot.paw(target, front, s, restZ)
+  const toeLift = pivot ? clamp((target.y - 0.018) / height) : lift
   rig.body.worldToLocal(rig.root.localToWorld(target))
 
   // Let the shoulders glide, but keep the hips under the rump as the back paws swing forward.
@@ -61,7 +64,7 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const angle = Math.atan2(-target.z, Math.hypot(target.x, target.y)) - Math.atan2(-z, -y)
   hip.rotation.set(angle, 0, out, 'ZXY')
   shin.rotation.x = bend
-  foot.rotation.x = -angle - bend - pitch + (0.14 + 0.19 * sprint) * lift
+  foot.rotation.x = -angle - bend - pitch + (0.14 + 0.19 * sprint) * toeLift
   foot.rotation.z = -out
 
   // Absorb the remaining reach and body bob along the leg while the foot is planted.

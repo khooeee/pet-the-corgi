@@ -2,6 +2,7 @@ import { clamp, damp, wrap } from '../math.ts'
 import type { Zone } from '../dog/pelt.ts'
 import { Petting } from './petting.ts'
 import { Fetch } from './fetch.ts'
+import { Curiosity } from './curiosity.ts'
 
 type Point = { x: number; z: number }
 export type Walker = Point & { yaw: number; moving: boolean }
@@ -32,6 +33,7 @@ export class Biscuit {
   private groundShift = 0
   readonly pet = new Petting()
   readonly fetch = new Fetch()
+  readonly curiosity = new Curiosity()
   look = 0
   sniff = 0
   private nextSmile = 4.5
@@ -130,7 +132,8 @@ export class Biscuit {
     this.grin = clamp(this.grin + dt * (this.time < this.smileUntil ? 2.3 : -3))
     // Keep the current sniff depth when the growl interrupts a smile or a sniff.
     const sniff = (1 - this.smile) * Math.max(0, Math.cos(this.time * 0.71 + 1.3)) ** 12
-    this.sniff = damp(this.sniff, sniff, 24 * (1 - this.pet.flinch) ** 3, dt)
+    this.sniff = damp(this.sniff, sniff * (1 - this.curiosity.ears), 24 * (1 - this.pet.flinch) ** 3, dt)
+    this.curiosity.update(dt, this)
   }
 
   private changePose(dt: number, ready: boolean) {
@@ -174,9 +177,9 @@ export class Biscuit {
     } else if (this.fetch.active) this.wait = 15
     else if (this.wait <= 0 && this.command === 'stand' && !this.arriving) this.nap()
     this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
-    const { skid } = this.fetch
+    const { skid, turnHome } = this.fetch
     const previousYaw = this.yaw
-    const step = skid ? skid.move(this, dt) : this.steer(dt, player, near)
+    const step = (skid ?? turnHome)?.move(this, dt) ?? this.steer(dt, player, near)
     // Change footfall timing as Biscuit accelerates, then settle back into a walk.
     const chasing = this.fetch.pace > 0
     this.trot = damp(this.trot, chasing ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
@@ -192,6 +195,14 @@ export class Biscuit {
     }
   }
 
+  beside(player: Walker) {
+    const forward = 1.29, side = 0.15
+    return {
+      x: player.x + Math.sin(player.yaw) * forward + Math.cos(player.yaw) * side,
+      z: player.z - Math.cos(player.yaw) * forward + Math.sin(player.yaw) * side,
+    }
+  }
+
   private steer(dt: number, player: Walker, near: number) {
     if (this.resting) {
       this.changePose(dt, true)
@@ -199,13 +210,8 @@ export class Biscuit {
       this.look = damp(this.look, 0, 4, dt)
       return 0
     }
-    const forward = 1.29
-    const side = 0.15
     const chase = this.fetch.outbound
-    const goal = chase ? this.fetch.goal : {
-      x: player.x + Math.sin(player.yaw) * forward + Math.cos(player.yaw) * side,
-      z: player.z - Math.cos(player.yaw) * forward + Math.sin(player.yaw) * side,
-    }
+    const goal = chase ? this.fetch.goal : this.beside(player)
     const remaining = distance(this, goal)
     if (remaining < (chase ? 0.02 : 0.052)) this.arriving = false
     const viewer = Math.atan2(player.x - this.x, player.z - this.z)

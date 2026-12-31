@@ -103,7 +103,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
   }
   // The toe pads and claws are separate from the furry paw.
   for (const part of foot.children) part.userData.zone = 'paw'
-  return { hip, shin, foot, s, front, stagger, anchor: hip.position.clone() }
+  return { hip, shin, foot, s, front, stagger, anchor: hip.position.clone(), toeAngle: foot.rotation.y }
 }
 
 export function model() {
