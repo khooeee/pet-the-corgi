@@ -9,9 +9,11 @@ const pitchAxis = new Vector3(1, 0, 0)
 
 export function pose(rig: Model, dog: Biscuit) {
   const { root, body, face, legs, tail } = rig
-  const { sit, rest, pet, smile } = dog
+  const { sit, rest, pet } = dog
   const { bend, grip, jaw: hold } = dog.fetch
   const { relaxed, joy, flinch } = pet
+  const growl = pet.growl * (1 - hold)
+  const smile = dog.smile * (1 - growl)
   const grounded = dog.roll > 0 && dog.sploot > 0
   const { fore, pitch, roll, angle, side, drop, travel, stretch, poseLeg } = rollOver(dog.roll, grounded)
   const sploot = grounded ? stretch : dog.sploot
@@ -50,8 +52,7 @@ export function pose(rig: Model, dog: Biscuit) {
   const point = 2.2 * sploot ** 1.6
   for (const leg of legs) {
     const { s, hip, shin, foot, front, anchor } = leg
-    hip.rotation.x = grounded ? 0 : front ? -0.96 * sploot : reach
-    hip.rotation.z = s * 0.22 * sploot
+    hip.rotation.set(grounded ? 0 : front ? -0.96 * sploot : reach, 0, s * 0.22 * sploot, 'XYZ')
     shin.rotation.x = 0
     foot.rotation.z = 0
     foot.rotation.x = -hip.rotation.x - shin.rotation.x + (front ? 0 : point)
@@ -88,6 +89,7 @@ export function pose(rig: Model, dog: Biscuit) {
     upright *
     (dog.fetch.active ? 0 : 1) *
     (1 - smile) *
+    (1 - flinch) *
     (1 - rest) *
     (1 - relaxed) *
     (1 - run) *
@@ -114,13 +116,14 @@ export function pose(rig: Model, dog: Biscuit) {
   face.node.rotateX(0.9 * bend)
   // Draw back along the muzzle. Leave room for the lower ear against the grass.
   face.node.rotateY(0.34 * pet.turn * (1 - 0.8 * roll))
-  face.node.rotateX(0.12 * flinch * (1 - roll))
+  face.node.rotateX(0.07 * flinch * (1 - roll))
   face.node.translateZ(-0.036 * flinch)
   const blink = clamp(1 - Math.abs(((t + 0.45 * Math.sin(t * 1.03)) % 3.87) - 3.69) * 10)
   const idleBlink = pet.active || flinch > 0.01 ? 0 : blink * (1 - Math.max(relaxed, pet.eyesClosed)) ** 4
   const close = Math.max(idleBlink, sleepy, pet.eyesClosed, pet.squint)
   for (const eye of face.eyes) {
-    eye.open.scale.y = (1 - close * 0.93) * (1 - 0.09 * smile)
+    eye.open.scale.y = (1 - close * 0.93) * (1 - 0.09 * smile - 0.34 * growl)
+    eye.open.rotation.z = eye.s * 0.38 * growl
     eye.open.visible = close < 0.87
     eye.closed.visible = !eye.open.visible
   }
@@ -137,8 +140,9 @@ export function pose(rig: Model, dog: Biscuit) {
   })
   const jaw = (1 - rest) * (0.018 + 0.016 * breath + 0.093 * run + 0.037 * joy)
   const opening = jaw * (1 - flinch) * (1 - smile) + (0.27 + 0.02 * breath) * smile
-  face.jaw.rotation.x = opening * (1 - hold) + 0.34 * hold
-  face.grin(smile, breath)
+  const grumble = (0.057 + 0.009 * Math.sin(49 * t)) * growl
+  face.jaw.rotation.x = opening * (1 - growl) * (1 - hold) + grumble + 0.34 * hold
+  face.expression(smile, breath, growl)
   if (grip) {
     face.node.localToWorld(mouth.set(0, -0.107, 0.213))
     dog.fetch.ball.lerpVectors(dog.fetch.landing, mouth, grip)

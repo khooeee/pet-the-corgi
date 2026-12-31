@@ -59,8 +59,10 @@ const nose = surface(
 export function face(head: Group, coat: Coat) {
   const parent = new Group()
   head.add(parent)
+  const upper = new Group()
+  parent.add(upper)
   pelt(
-    parent,
+    upper,
     coat,
     muzzle,
     (p, n, h, c) => {
@@ -76,9 +78,9 @@ export function face(head: Group, coat: Coat) {
     'head',
     230000,
   )
-  detail(parent, nose, '#262429', 0.37)
-  arc(parent, '#504a4b', 0.00054, [-0.011, -0.019, 0.221], [0, -0.018, 0.222], [0.007, -0.018, 0.221])
-  arc(parent, '#554747', 0.001, [0, -0.054, 0.219], [0, -0.061, 0.207], [0, -0.073, 0.203])
+  detail(upper, nose, '#262429', 0.37)
+  arc(upper, '#504a4b', 0.00054, [-0.011, -0.019, 0.221], [0, -0.018, 0.222], [0.007, -0.018, 0.221])
+  arc(upper, '#554747', 0.001, [0, -0.054, 0.219], [0, -0.061, 0.207], [0, -0.073, 0.203])
   // The lower lip and chin move together around the jaw joint.
   const jaw = new Group(),
     lower = new Group()
@@ -103,9 +105,9 @@ export function face(head: Group, coat: Coat) {
     oval(lower, '#c4b8ab', i * 0.0065, -0.093, 0.195 - 0.0009 * i * i, 0.0037, 0.0026, 0.0019)
   }
   for (const s of [-1, 1]) {
-    oval(parent, '#0e0c10', s * 0.016, -0.034, 0.221, 0.0069, 0.0045, 0.002, -1).rotation.z = s * 0.38
+    oval(upper, '#0e0c10', s * 0.016, -0.034, 0.221, 0.0069, 0.0045, 0.002, -1).rotation.z = s * 0.38
     arc(
-      parent,
+      upper,
       '#151118',
       0.0012,
       [s * 0.015, -0.038, 0.222],
@@ -113,7 +115,7 @@ export function face(head: Group, coat: Coat) {
       [s * 0.027, -0.039, 0.214],
     )
     arc(
-      parent,
+      upper,
       '#322222',
       0.0016,
       [s * 0.057, -0.067, 0.106],
@@ -125,7 +127,7 @@ export function face(head: Group, coat: Coat) {
     )
     for (let i = 0; i < 3; i++) {
       oval(
-        parent,
+        upper,
         '#826559',
         s * (0.032 + i * 0.004),
         -0.066 + i * 0.006,
@@ -135,7 +137,7 @@ export function face(head: Group, coat: Coat) {
         0.0013,
       )
       arc(
-        parent,
+        upper,
         '#bdb6a9',
         0.00019,
         [s * 0.029, -0.067 + i * 0.006, 0.187],
@@ -144,7 +146,7 @@ export function face(head: Group, coat: Coat) {
       )
     }
   }
-  const mouth = smile(parent)
+  const mouth = smile(parent, upper)
   parent.traverse((part) => (part.userData.zone = 'snout'))
   return { jaw, eyes: eyes(head), ...mouth }
 }

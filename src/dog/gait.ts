@@ -1,10 +1,9 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { clamp } from '../math.ts'
 import type { Biscuit } from '../play/biscuit.ts'
 import type { Model } from './model.ts'
 
 const target = new Vector3()
-const paw = new Vector3()
 const up = new Vector3(0, 1, 0)
 
 export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, amount: number) {
@@ -17,16 +16,29 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const pace = Math.max(dog.walkSpeed, dog.pawSpeed)
   const time = (0.28 - phase + reach) * dog.stride / pace
   const restZ = anchor.z + shin.position.z * hip.scale.z
-  target.set(anchor.x, 0.018 + 0.048 * lift, restZ + time * dog.speed)
+  target.set(anchor.x, 0.018 + 0.033 * lift, restZ + time * dog.speed)
   target.applyAxisAngle(up, time * dog.turnSpeed)
-  const flex = (front ? 0.36 : -0.38) * lift
-  hip.rotation.x = -Math.atan2(target.z - restZ, 0.2) + flex
-  hip.rotation.z = Math.atan2(target.x - anchor.x, 0.23)
-  shin.rotation.x = -2 * flex
-  foot.rotation.x = -hip.rotation.x - shin.rotation.x + 0.22 * lift
-
-  // Match the backward sweep to the ground and absorb the body's bob at the shoulder or hip.
   rig.body.worldToLocal(rig.root.localToWorld(target))
-  rig.body.worldToLocal(foot.getWorldPosition(paw))
-  hip.position.add(target.sub(paw))
+
+  // Let the shoulder glide a little along the stride, keeping the thigh under the coat.
+  hip.position.x -= s * 0.017 * amount
+  hip.position.z += (target.z - restZ) * 0.25
+  target.sub(hip.position)
+
+  // Elbows bend back and knees bend forward. Aim the folded leg at the paw,
+  // accounting for the different proportions of the front and hind legs.
+  const span = target.length()
+  const tuck = 1 - MathUtils.smoothstep(span, 0.17, front ? 0.25 : 0.27)
+  const bend = (front ? -0.16 - 1.33 * tuck : 0.76 + 1.36 * tuck) * (1 - (1 - amount) ** 3)
+  const y = shin.position.y + foot.position.y * Math.cos(bend)
+  const z = hip.scale.z * (shin.position.z + foot.position.y * Math.sin(bend))
+  const out = Math.atan2(target.x, -target.y)
+  const pitch = Math.atan2(-target.z, Math.hypot(target.x, target.y)) - Math.atan2(-z, -y)
+  hip.rotation.set(pitch, 0, out, 'ZXY')
+  shin.rotation.x = bend
+  foot.rotation.x = -pitch - bend + 0.14 * lift
+  foot.rotation.z = -out
+
+  // Absorb the remaining reach and body bob along the leg while the foot is planted.
+  hip.position.addScaledVector(target, 1 - Math.hypot(y, z) / span)
 }

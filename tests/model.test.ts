@@ -49,7 +49,7 @@ test('the dog faces the viewer within the phone and desktop frame and can be tou
         player = new Walk()
       dog.call(command)
       resize(w, h)
-      for (let i = 0; i < 210; i++) {
+      for (let i = 0; i < 270; i++) {
         player.update(1 / 60)
         dog.update(1 / 60, player)
         update(player, dog)
@@ -121,7 +121,7 @@ test('eyes and snout stay distinct from forehead and cheek targets as Biscuit ch
   }
   for (const command of ['stand', 'sit', 'sploot', 'roll'] as const) {
     dog.call(command)
-    for (let i = 0; i < 210; i++) dog.update(1 / 60, player)
+    for (let i = 0; i < 270; i++) dog.update(1 / 60, player)
     pose(rig, dog)
     rig.root.updateMatrixWorld()
     view.update(player, dog)
@@ -146,7 +146,11 @@ test('a walking stride lifts all four paws separately and the planted feet stay 
     if (i > 50) {
       assert.ok(paws.filter((p) => p.y < 0.02).length >= 2)
       for (const [j, p] of paws.entries()) {
-        if (p.y > 0.06) lifted.add(j)
+        if (p.y > 0.047) {
+          lifted.add(j)
+          const { hip, anchor } = rig.legs[j]
+          assert.ok(Math.abs(hip.position.y - anchor.y) < 0.012)
+        }
         if (p.y <= 0.01801 && previous[j].y <= 0.01801) {
           assert.ok(p.distanceTo(previous[j]) < 0.001)
           planted++
@@ -163,7 +167,7 @@ test('sitting lowers the haunches with both front paws planted and the head upri
   const rig = model(),
     dog = new Biscuit(),
     player = new Walk()
-  for (let i = 0; i < 180; i++) dog.update(1 / 60, player)
+  for (let i = 0; i < 240; i++) dog.update(1 / 60, player)
   pose(rig, dog)
   const feet = rig.legs.filter((leg) => leg.front).map((leg) => leg.foot)
   const planted = feet.map((foot) => foot.getWorldPosition(new Vector3()))
@@ -186,7 +190,7 @@ test('a sploot keeps the paws near the grass and both back feet stretched out in
   const rig = model(),
     dog = new Biscuit(),
     player = new Walk()
-  for (let i = 0; i < 180; i++) dog.update(1 / 60, player)
+  for (let i = 0; i < 240; i++) dog.update(1 / 60, player)
   dog.call('sploot')
   for (let i = 0; i < 60; i++) {
     dog.update(1 / 60, player)
@@ -222,7 +226,7 @@ test('the head rolls with the shoulders and rests just above the grass', () => {
     dog = new Biscuit(),
     player = new Walk()
   const neutral = new Quaternion()
-  for (let i = 0; i < 180; i++) dog.update(1 / 60, player)
+  for (let i = 0; i < 240; i++) dog.update(1 / 60, player)
   for (const command of ['roll', 'stand'] as const) {
     dog.call(command)
     for (let i = 0; i < 90; i++) {
@@ -255,7 +259,7 @@ test('the jaw relaxes after a run and closes at rest', () => {
     return rig.face.jaw.rotation.x
   }
   const trot = opening(23)
-  const idle = opening(160)
+  const idle = opening(215)
   const sleep = opening(660)
   assert.ok(trot > idle && trot < 0.16)
   assert.ok(idle < 0.04)
@@ -272,7 +276,8 @@ test('a scratch brings out a rounded tongue briefly and rolling tucks it away', 
     pose(rig, dog)
   }
   dog.call('sit')
-  advance(180)
+  for (let i = 0; i < 270 && !dog.settled; i++) advance(1)
+  assert.ok(dog.settled)
   assert.ok(!tongue.visible)
   dog.stroke('ear', 0.6)
   advance(6)

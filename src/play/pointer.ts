@@ -16,6 +16,7 @@ export function pointer(
     heart: (x: number, y: number) => void
     call: () => void
     fetchBall: () => void
+    growl: () => void
     hint: (label: string) => void
   },
   ball: Object3D,
@@ -45,6 +46,7 @@ export function pointer(
     const cheek = rig.face.node.worldToLocal(local.copy(point)).x
     if (zone === 'eye' || zone === 'snout') {
       dog.pullAway(zone, cheek)
+      ui.growl()
       ui.hint(zone === 'eye' ? 'Mind his eyes' : 'Skip the snout')
       // A retreat can move a cheek under the pointer. Wait for a new stroke.
       drag = undefined

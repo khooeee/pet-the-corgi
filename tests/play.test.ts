@@ -21,7 +21,7 @@ test('Biscuit can come around the player, including from directly behind', () =>
     const { player, dog, advance } = visit()
     player.yaw = yaw
     dog.call()
-    for (let frame = 0; frame < 330; frame++) {
+    for (let frame = 0; frame < 490; frame++) {
       advance(1)
       assert.ok(distance(dog, player) >= 0.729)
     }
@@ -36,7 +36,7 @@ test('a roll requested at a distance waits until the dog is in reach', () => {
   dog.call('roll')
   advance(40)
   assert.equal(dog.roll, 0)
-  advance(200)
+  advance(250)
   assert.ok(dog.roll > 0.99)
   assert.ok(distance(player, dog) < 1.4)
   dog.stroke('belly', 0.7)
@@ -75,7 +75,7 @@ test('Biscuit comes close, sploots awake for scratches and gets up on cue', () =
   dog.call('sploot')
   advance(40)
   assert.equal(dog.sploot, 0)
-  advance(180)
+  advance(240)
   assert.ok(dog.settled && distance(dog, player) < 1.4)
   assert.equal(dog.sploot, 1)
   dog.stroke('back', 0.5)
@@ -107,7 +107,7 @@ test('asking for a sploot during a nap wakes Biscuit in place until a walk', () 
 
 test('Biscuit sits in place without steering from side to side and stays until released', () => {
   const { dog, advance } = visit()
-  advance(180)
+  advance(240)
   const start = { x: dog.x, z: dog.z }
   dog.call('sit')
   let turn = 0
@@ -133,7 +133,7 @@ test('Biscuit finishes approaching before sitting and stands to follow a walk', 
   dog.call('sit')
   advance(30)
   assert.equal(dog.sit, 0)
-  advance(180)
+  advance(240)
   assert.equal(dog.sit, 1)
   player.go(3, 4)
   advance(550)
@@ -146,10 +146,10 @@ test('Biscuit finishes approaching before sitting and stands to follow a walk', 
 
 test('a sploot can blend with sitting or rolling, but sitting never overlaps a roll', () => {
   const { dog, advance } = visit()
-  advance(180)
+  advance(240)
   for (const action of ['sit', 'roll', 'sploot', 'sit', 'sploot', 'roll', 'sit'] as const) {
     dog.call(action)
-    for (let frame = 0; frame < 120; frame++) {
+    for (let frame = 0; frame < 150; frame++) {
       advance(1)
       assert.ok(!dog.sit || !dog.roll)
       assert.ok(dog.sit + dog.roll + dog.sploot <= 1)
@@ -157,10 +157,10 @@ test('a sploot can blend with sitting or rolling, but sitting never overlaps a r
     assert.equal(dog[action], 1)
   }
   dog.call('roll')
-  advance(64)
+  advance(80)
   assert.ok(dog.roll > 0 && dog.roll < 1)
   dog.call('sit')
-  advance(90)
+  advance(105)
   assert.equal(dog.sit, 1)
   assert.equal(dog.roll, 0)
 })
@@ -180,7 +180,7 @@ test('a long walk stays within the meadow and a call still works at the edge', (
   assert.ok(!player.moving)
 })
 
-test('Biscuit takes about two seconds to walk up and keeps step with the distance traveled', () => {
+test('Biscuit takes about three seconds to walk up and keeps step with the distance traveled', () => {
   for (const fps of [20, 60, 120]) {
     const player = new Walk(),
       dog = new Biscuit()
@@ -188,7 +188,7 @@ test('Biscuit takes about two seconds to walk up and keeps step with the distanc
     let meters = 0,
       peak = 0,
       elapsed = 0
-    while (dog.arriving && elapsed < 3) {
+    while (dog.arriving && elapsed < 4) {
       const previous = { x: dog.x, z: dog.z }
       dog.update(1 / fps, player)
       meters += distance(previous, dog)
@@ -196,8 +196,8 @@ test('Biscuit takes about two seconds to walk up and keeps step with the distanc
       peak = Math.max(peak, dog.speed)
       elapsed += 1 / fps
     }
-    assert.ok(!dog.arriving && elapsed > 1.8 && elapsed < 2.15)
-    assert.ok(peak > 1 && peak <= 1.05)
+    assert.ok(!dog.arriving && elapsed > 2.7 && elapsed < 3.1)
+    assert.ok(peak > 0.6 && peak <= 0.7)
     assert.ok(dog.speed < 0.5)
   }
 })
