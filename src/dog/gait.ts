@@ -21,7 +21,9 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const swing = clamp((phase - stance) / (1 - stance))
   const reach = swing * swing * (3 - 2 * swing)
   const arc = Math.sin(Math.PI * swing) ** 2
-  const pace = Math.max(dog.walkSpeed, dog.pawSpeed)
+  // A few short backwards steps can be much slower than a normal walk.
+  // Match the stride to their actual speed so the paws don't skate.
+  const pace = Math.max(dog.fetch.aiming ? 0.32 : dog.walkSpeed, dog.pawSpeed)
   const forward = dog.speed / pace
   const time = (stance / 2 - phase + reach) * dog.stride / pace
   const restZ = anchor.z + shin.position.z * hip.scale.z
@@ -35,10 +37,13 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const spread = front ? 0.016 * dip + 0.014 * brace : 0.012 * brace
   target.set(anchor.x + s * spread, 0.018 + height * lift, restZ + extension)
   const turn = time * dog.turnSpeed * (1 - brace) * (1 - 0.48 * bank)
-  // Keep each paw on its own side as the chest comes up and he pivots home.
+  // Keep each paw on its own side during tight turns.
   const arcLimit = front ? 0.23 : 0.13
-  target.applyAxisAngle(up, skid || dog.fetch.phase === 'return' ? arcLimit * Math.tanh(turn / arcLimit) : turn)
-  const pivot = dog.fetch.turnHome
+  const tight = skid || dog.fetch.aiming || dog.fetch.phase === 'return'
+  target.applyAxisAngle(up, tight ? arcLimit * Math.tanh(turn / arcLimit) : turn)
+  // Follow a gently curving walk without sliding the planted paws sideways.
+  if (dog.fetch.watch) target.x = s * clamp(s * (target.x + time * dog.fetch.watch.sidestep), 0.031, 0.155)
+  const pivot = dog.fetch.stepTurn
   if (pivot) foot.rotation.y += pivot.paw(target, front, s, restZ)
   const toeLift = pivot ? clamp((target.y - 0.018) / height) : lift
   rig.body.worldToLocal(rig.root.localToWorld(target))

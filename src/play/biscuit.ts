@@ -45,14 +45,14 @@ export class Biscuit {
   }
 
   get pawSpeed() {
-    return Math.hypot(this.speed, this.turnRadius * this.turnSpeed)
+    return Math.hypot(this.speed, this.turnRadius * this.turnSpeed, this.fetch.watch?.sidestep ?? 0)
   }
 
   get stride() {
     // Shorten the whole stride as his legs fold, then take small steps
     // around the ball instead of stretching the hind legs sideways.
-    const pivot = this.fetch.phase === 'return' ? clamp(Math.abs(this.turnSpeed) / 2.8) : 0
-    const shorten = Math.max(0.49 * this.fetch.bend ** 2, 0.44 * pivot)
+    const pivot = this.fetch.phase === 'return' || this.fetch.aiming ? clamp(Math.abs(this.turnSpeed) / 2.8) : 0
+    const shorten = Math.max(0.49 * this.fetch.bend ** 2, 0.44 * pivot, this.fetch.aiming ? 0.23 : 0)
     return (0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2) * (1 - shorten)
   }
 
@@ -210,20 +210,24 @@ export class Biscuit {
       this.look = damp(this.look, 0, 4, dt)
       return 0
     }
+    if (this.fetch.watch) {
+      this.changePose(dt, false)
+      if (this.progress === 0) return this.fetch.watch.move(this, player, dt)
+      return 0
+    }
     const chase = this.fetch.outbound
     const goal = chase ? this.fetch.goal : this.beside(player)
     const remaining = distance(this, goal)
     if (remaining < (chase ? 0.02 : 0.052)) this.arriving = false
     const viewer = Math.atan2(player.x - this.x, player.z - this.z)
-    const watching = chase || this.fetch.aiming
-    const angle = watching ? Math.atan2(this.fetch.landing.x - this.x, this.fetch.landing.z - this.z) : viewer
-    const facing = chase ? angle : this.fetch.aiming ? angle + 0.55 : angle - 0.72
+    const angle = chase ? Math.atan2(this.fetch.landing.x - this.x, this.fetch.landing.z - this.z) : viewer
+    const facing = chase ? angle : angle - 0.72
     const turning = this.progress === 0 && Math.abs(wrap(facing - this.yaw)) > 0.08
     const ready = !this.arriving && !turning && this.speed < 0.1
     this.changePose(dt, ready)
 
     const scooping = this.fetch.phase === 'pickup'
-    const walk = this.arriving && this.progress === 0 && !this.pet.active && !this.fetch.aiming && !scooping
+    const walk = this.arriving && this.progress === 0 && !this.pet.active && !scooping
     let yaw = this.roll && !this.groundShift ? this.yaw : facing - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
@@ -243,8 +247,10 @@ export class Biscuit {
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
     const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
     const target = chase ? this.fetch.approachSpeed(pace) : Math.min(remaining * 3.4, pace)
-    const speed = walk ? target * clamp(Math.cos(yaw - this.yaw)) : 0
-    this.speed = damp(this.speed, speed, 7, dt)
+    // From broadside, turn the shoulders into the chase before pushing off.
+    const aligned = clamp(Math.cos(yaw - this.yaw))
+    const speed = walk ? target * (chase ? aligned ** 3 : aligned) : 0
+    this.speed = damp(Math.max(0, this.speed), speed, 7, dt)
     // Carry the last step through the bite rather than freezing on the approach mark.
     const step = scooping ? this.speed * dt : walk ? Math.min(remaining, this.speed * dt) : 0
     this.x += step * Math.sin(this.yaw)

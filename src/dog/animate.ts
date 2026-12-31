@@ -16,7 +16,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const { sit, rest, pet, curiosity } = dog
   const { bend, grip, jaw: hold, anticipation, expectant, glance, skid, tracking } = dog.fetch
   const brace = skid?.brace ?? 0, bank = skid?.bank ?? 0
-  const turn = dog.fetch.turnHome
+  const turn = dog.fetch.stepTurn
   const { sprint, trot } = dog
   const { relaxed, joy, flinch } = pet
   const growl = pet.growl * (1 - hold)
@@ -150,6 +150,13 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     const pitch = Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))
     gaze.set(pitch, yaw, 0, 'YXZ')
     face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), tracking)
+  } else if (dog.fetch.aiming && !dog.resting && upright === 1) {
+    // The neck follows the ball in the hand, not the dotted arc. Retain the
+    // body's limited, delayed yaw response even when the hand races past.
+    body.worldToLocal(direction.copy(dog.fetch.path.start)).sub(face.node.position)
+    const elevation = Math.atan2(direction.y, Math.max(0.28, Math.hypot(direction.x, direction.z)))
+    gaze.set(-elevation, dog.look, swayHead, 'YXZ')
+    face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), anticipation)
   } else if (eyeContact) {
     // Sight along the muzzle at the viewer. Undo the raised chest of a sit
     // first, so the tilt starts from level even when he's looking sideways.

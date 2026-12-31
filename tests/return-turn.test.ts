@@ -90,7 +90,8 @@ test('the inside forepaw bears the first step, then the shoulders lead the hips 
 test('a nearby throw stays tight and a recovery that already faces home needs only a partial turn', (t) => {
   for (const miss of [false, true]) {
     const rng = t.mock.method(Math, 'random', () => miss ? 0.1 : 0.7)
-    const { dog, game, player, advance } = pickup(60, 0, miss ? 1 : -1)
+    // Aim the short throw just past his waiting shoulder for a full U-turn.
+    const { dog, game, player, advance } = pickup(60, miss ? 0 : 0.25, miss ? 1 : -1)
     const start = { x: dog.x, z: dog.z }
     let sweep = 0, offset = 0
     for (let i = 0; i < 150 && game.turnHome; i++) {

@@ -39,7 +39,8 @@ export class ThrowPath {
   // Carry the ball and the selected throw together when walking or turning.
   moveWith({ x, z, yaw }: Walker) {
     const right = Math.cos(yaw), forward = Math.sin(yaw)
-    this.start.set(x + 0.82 * forward + 0.34 * right, 0.51, z - 0.82 * right + 0.34 * forward)
+    // Hold the ball centrally so Biscuit can watch it from either side.
+    this.start.set(x + 0.68 * forward, 0.51, z - 0.68 * right)
     this.landing.set(x + this.ahead * forward + this.side * right, this.radius, z - this.ahead * right + this.side * forward)
   }
 
