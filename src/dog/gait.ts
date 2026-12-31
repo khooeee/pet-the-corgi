@@ -31,7 +31,10 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   // Spread the front paws and gather the back pair under the hips during the slide.
   const extension = MathUtils.lerp(time * dog.speed - trail, front ? 0.105 : 0.077, brace)
   target.set(anchor.x + s * 0.025 * brace, 0.018 + height * lift, restZ + extension)
-  target.applyAxisAngle(up, time * dog.turnSpeed * (1 - brace) * (1 - 0.48 * bank))
+  const turn = time * dog.turnSpeed * (1 - brace) * (1 - 0.48 * bank)
+  // Keep each paw on its own side as the chest comes up and he pivots home.
+  const arcLimit = front ? 0.23 : 0.13
+  target.applyAxisAngle(up, dog.fetch.phase === 'return' ? arcLimit * Math.tanh(turn / arcLimit) : turn)
   rig.body.worldToLocal(rig.root.localToWorld(target))
 
   // Let the shoulders glide, but keep the hips under the rump as the back paws swing forward.
@@ -47,7 +50,8 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   // Fold a little deeper under load so the haunches stay under the coat.
   const compress = Math.min(1, brace + bank) * MathUtils.smoothstep(0.17 - span, 0, 0.055)
   const fold = front ? -0.16 - 1.33 * tuck - 0.36 * (gather + compress) : 0.76 + 1.36 * tuck + 0.44 * compress
-  const bend = fold * (1 - (1 - amount) ** 3)
+  const load = front ? Math.max(amount, dog.fetch.bend) : amount
+  const bend = fold * (1 - (1 - load) ** 3)
   const y = shin.position.y + foot.position.y * Math.cos(bend)
   const z = hip.scale.z * (shin.position.z + foot.position.y * Math.sin(bend))
   const out = Math.atan2(target.x, -target.y)

@@ -46,7 +46,9 @@ export class Biscuit {
   }
 
   get stride() {
-    return 0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2
+    // Take short steps around the ball instead of stretching the hind legs sideways.
+    const pivot = this.fetch.phase === 'return' ? clamp(Math.abs(this.turnSpeed) / 2.8) : 0
+    return (0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2) * (1 - 0.44 * pivot)
   }
 
   get settled() {
@@ -194,7 +196,8 @@ export class Biscuit {
     const ready = !this.arriving && !turning && this.speed < 0.1
     this.changePose(dt, ready)
 
-    const walk = this.arriving && this.progress === 0 && !this.pet.active && !this.fetch.aiming
+    const scooping = this.fetch.phase === 'pickup'
+    const walk = this.arriving && this.progress === 0 && !this.pet.active && !this.fetch.aiming && !scooping
     let yaw = this.roll && !this.groundShift ? this.yaw : facing - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
@@ -206,14 +209,17 @@ export class Biscuit {
         yaw = viewer + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    const limit = dt * 2.8
+    // Let the muzzle clear the grass before swinging the ball around.
+    const lifting = this.fetch.phase === 'return' ? this.fetch.bend : 0
+    const limit = dt * 2.8 * (1 - 0.85 * lifting ** 3)
     const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -limit, limit)
     this.yaw = wrap(this.yaw + turn)
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
     const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
     const speed = walk ? Math.min(remaining * 3.4, pace) * clamp(Math.cos(yaw - this.yaw)) : 0
     this.speed = damp(this.speed, speed, 7, dt)
-    const step = walk ? Math.min(remaining, this.speed * dt) : 0
+    // Carry the last step through the bite rather than freezing on the approach mark.
+    const step = scooping ? this.speed * dt : walk ? Math.min(remaining, this.speed * dt) : 0
     this.x += step * Math.sin(this.yaw)
     this.z += step * Math.cos(this.yaw)
     this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
