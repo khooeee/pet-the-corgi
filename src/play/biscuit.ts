@@ -47,9 +47,11 @@ export class Biscuit {
   }
 
   get stride() {
-    // Take short steps around the ball instead of stretching the hind legs sideways.
+    // Shorten the whole stride as his legs fold, then take small steps
+    // around the ball instead of stretching the hind legs sideways.
     const pivot = this.fetch.phase === 'return' ? clamp(Math.abs(this.turnSpeed) / 2.8) : 0
-    return (0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2) * (1 - 0.44 * pivot)
+    const shorten = Math.max(0.49 * this.fetch.bend ** 2, 0.44 * pivot)
+    return (0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2) * (1 - shorten)
   }
 
   get settled() {
@@ -96,8 +98,8 @@ export class Biscuit {
     return (this.command === 'sploot' || this.command === 'roll') && this.settled
   }
 
-  growl(spot: 'eye' | 'snout') {
-    this.pet.warn(spot)
+  growl() {
+    this.pet.warn()
     // Don't stand up mid-growl if the touch caught him napping.
     this.wait = this.resting ? Math.max(this.wait, 1.2) : 15
     this.smileUntil = this.time
@@ -220,7 +222,8 @@ export class Biscuit {
     this.yaw = wrap(this.yaw + turn)
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
     const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
-    const speed = walk ? Math.min(remaining * 3.4, pace) * clamp(Math.cos(yaw - this.yaw)) : 0
+    const target = chase ? this.fetch.approachSpeed(pace) : Math.min(remaining * 3.4, pace)
+    const speed = walk ? target * clamp(Math.cos(yaw - this.yaw)) : 0
     this.speed = damp(this.speed, speed, 7, dt)
     // Carry the last step through the bite rather than freezing on the approach mark.
     const step = scooping ? this.speed * dt : walk ? Math.min(remaining, this.speed * dt) : 0

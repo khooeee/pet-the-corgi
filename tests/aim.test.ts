@@ -181,7 +181,8 @@ test('distance sets the gait and only a long sprint can overshoot, turn back and
         peak = Math.max(peak, dog.speed)
         sprint = Math.max(sprint, dog.sprint)
         trot = Math.max(trot, dog.trot)
-        if (dog.z < game.landing.z - 0.65) passed = true
+        // He now pivots at the front feet instead of running a full body length beyond it.
+        if (dog.z < game.landing.z - 0.2) passed = true
       }
       if (game.phase === 'recover') recovered = true
       if (game.phase === 'pickup') {

@@ -8,13 +8,13 @@ Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh cor
 
 Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs offline. Sound starts with your first interaction in the meadow.
 
-Tap or stroke Biscuit to ruffle his fur. He likes forehead pats and cheek scratches. Scratch his rump for a wiggle. He growls if you touch his eyes or snout. He stays alert while standing or sitting. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
+Tap or stroke Biscuit to ruffle his fur. He likes forehead pats and cheek scratches. Scratch his rump for a wiggle. You can pet his furry muzzle and chin. He blinks if you touch an eye and only growls if you touch his black nose or inside his mouth. He stays alert while standing or sitting. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
 
 Choose **Fetch** and point at the grass. The dots show the throw and bounces, and the ring marks where the ball will stop. Click to throw, or drag and release on a touchscreen. Choose **Cancel** or press **Esc** to put the ball away.
 
 While aiming, use **WASD** to walk, or drag with the mouse or two fingers. Drag sideways to turn and up or down to walk. Biscuit waits where he is and watches the ring. Once you throw, the view stays still unless you move it.
 
-Biscuit walks to short throws, trots a little farther and sprints after long ones. Sometimes he runs past the ball, skids through the grass and turns back for it. After dropping it, he looks up at you for another throw. Tap the ball to aim again, or choose **Stop** during a chase to bring him back.
+Biscuit walks to short throws, trots a little farther and sprints after long ones. He slows down and bends his front legs to scoop up the ball. Sometimes he overshoots, bracing on his front paws as his hips slide sideways. He keeps watching the ball as he turns back for it. After dropping it, he looks up at you for another throw. Tap the ball to aim again, or choose **Stop** during a chase to bring him back.
 
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |

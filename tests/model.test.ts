@@ -110,7 +110,7 @@ test('Biscuit accepts strokes on the soft cheek outline', () => {
   }
 })
 
-test('eyes and snout stay distinct from forehead and cheek targets as Biscuit changes pose', () => {
+test('only the nose leather and mouth interior are sensitive, not the surrounding fur', () => {
   const rig = model(), dog = new Biscuit(), player = new Walk(), view = viewpoint()
   view.resize(390, 844)
   function pick(x: number, y: number, z: number) {
@@ -126,8 +126,14 @@ test('eyes and snout stay distinct from forehead and cheek targets as Biscuit ch
     rig.root.updateMatrixWorld()
     view.update(player, dog)
     for (const side of [-1, 1]) assert.equal(pick(side * 0.054, 0.032, 0.102), 'eye')
-    assert.equal(pick(0, -0.031, 0.222), 'snout')
-    assert.equal(pick(0.025, -0.055, 0.2), 'snout')
+    assert.equal(pick(0, -0.031, 0.222), 'nose')
+    assert.equal(pick(0, -0.085, 0.193), 'mouth')
+    for (const s of [-1, 1]) {
+      assert.equal(pick(s * 0.016, -0.034, 0.221), 'nose')
+      assert.equal(pick(s * 0.025, -0.055, 0.2), 'head')
+      assert.equal(pick(s * 0.012, -0.063, 0.2), 'head')
+    }
+    assert.equal(pick(0, -0.103, 0.193), 'head')
     assert.equal(pick(0, 0.058, 0.09), 'head')
     if (command !== 'roll') assert.equal(pick(0.09, 0, 0.066), 'head')
   }

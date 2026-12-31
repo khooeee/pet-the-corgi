@@ -20,7 +20,9 @@ export function pointer(
   const ndc = new Vector2(),
     local = new Vector3(),
     sweep = new Vector3()
-  type Hit = { point: Vector3; node: Object3D; zone: Zone | 'eye' | 'snout' }
+  type Hit = { point: Vector3; node: Object3D; zone: Zone | 'eye' | 'nose' | 'mouth' }
+  const sensitive = (zone: Hit['zone']): zone is 'eye' | 'nose' | 'mouth' =>
+    zone === 'eye' || zone === 'nose' || zone === 'mouth'
   let drag: { id: number; x: number; y: number; travel: number; petting?: boolean; far?: boolean } | undefined
   let lastHeart = -1
   const aim = aimGesture(player, dog, ui.aim.pointAt)
@@ -28,7 +30,11 @@ export function pointer(
   const onBall = () => ball.visible && ray.intersectObject(ball).length > 0
   const pick = (x: number, y: number): Hit | undefined => {
     ray.setFromCamera(ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
-    const hit = ray.intersectObject(rig.root, true)[0]
+    // The coat uses invisible touch surfaces, but a hidden tongue or teeth
+    // must never intercept a pat on the fur in front of them.
+    const hit = ray.intersectObject(rig.root, true).find(({ object }) =>
+      object.userData.zone !== 'mouth' || (object.visible && object.parent?.visible),
+    )
     if (!hit) return
     let zone: Hit['zone'] = hit.object.userData.zone ?? 'head'
     if (zone === 'back') {
@@ -40,10 +46,14 @@ export function pointer(
   }
   const pet = (hit: Hit, x: number, y: number, gesture: 'pat' | 'drag', dx = 0, dy = 0) => {
     const { point, zone } = hit
-    if (zone === 'eye' || zone === 'snout') {
-      dog.growl(zone)
-      ui.growl()
-      ui.hint(zone === 'eye' ? 'Mind his eyes' : 'Skip the snout')
+    if (sensitive(zone)) {
+      if (zone === 'eye') {
+        dog.pet.blink()
+      } else {
+        dog.growl()
+        ui.growl()
+        ui.hint(zone === 'nose' ? 'Mind his nose' : 'Mind his mouth')
+      }
       // End the stroke so the same drag can't trigger another warning.
       drag = undefined
       return
@@ -84,7 +94,7 @@ export function pointer(
     }
     drag = { id: e.pointerId, x, y, travel: 0 }
     if (hit) {
-      if (distance(player, dog) > 1.94 && hit.zone !== 'eye' && hit.zone !== 'snout') {
+      if (distance(player, dog) > 1.94 && !sensitive(hit.zone)) {
         drag.far = true
         rig.coat.ruffles.touch(hit.node, hit.point, dog.time)
       } else {
