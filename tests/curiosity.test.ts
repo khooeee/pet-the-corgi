@@ -62,7 +62,7 @@ test('both lower cheeks stay in front of the neck through a curious tilt', () =>
     const { dog, rig, camera, tick } = visit(60)
     dog.call(command)
     for (let i = 0; i < 270; i++) tick()
-    dog.curiosity.focus = dog.curiosity.ears = 1
+    dog.curiosity.ears = 1
     for (const degrees of [-25, -15, 0, 15, 25]) {
       dog.curiosity.tilt = MathUtils.degToRad(degrees)
       pose(rig, dog, camera.position)
@@ -77,30 +77,32 @@ test('both lower cheeks stay in front of the neck through a curious tilt', () =>
   }
 })
 
-test('waiting with the ball encourages a tilt, but throwing takes priority', (t) => {
+test('a pat or the ball interrupts a curious tilt, and he keeps his head level while aiming', (t) => {
   t.mock.method(Math, 'random', () => 0.6)
-  const times = []
   for (const aiming of [false, true]) {
     const { dog, player, tick, rig } = visit(60)
-    for (let i = 0; i < 255; i++) tick()
-    if (aiming) dog.aimFetch(player)
-    for (let i = 0; i < 360 && dog.curiosity.tilt < 0.3; i++) tick()
+    for (let i = 0; i < 720 && dog.curiosity.tilt < 0.3; i++) tick()
     assert.ok(dog.curiosity.tilt > 0.29)
-    times.push(dog.time)
-    if (aiming) {
-      const head = rig.face.node
-      const held = dog.fetch.path.start.clone().sub(head.getWorldPosition(new Vector3()))
-      assert.ok(head.getWorldDirection(new Vector3()).angleTo(held) < 0.04)
-      dog.throwBall()
-    } else dog.stroke('ear', 0.4)
+    if (aiming) dog.aimFetch(player)
+    else dog.stroke('ear', 0.4)
     tick()
     assert.ok(dog.curiosity.tilt > 0.25)
     for (let i = 0; i < 25; i++) tick()
     assert.ok(!dog.curiosity.tilt && !dog.curiosity.ears)
-    if (aiming) assert.ok(dog.fetch.outbound && dog.speed > 0.5)
-    else assert.ok(dog.pet.ear > 0.1)
+    if (!aiming) {
+      assert.ok(dog.pet.ear > 0.1)
+      continue
+    }
+    for (let i = 0; i < 20 * 60; i++) {
+      tick()
+      assert.equal(dog.curiosity.tilt, 0)
+      const [left, right] = rig.face.eyes.map(eye => eye.open.getWorldPosition(new Vector3()))
+      assert.ok(Math.abs(left.y - right.y) < 0.001)
+    }
+    dog.throwBall()
+    for (let i = 0; i < 25; i++) tick()
+    assert.ok(dog.fetch.outbound && dog.speed > 0.5)
   }
-  assert.ok(times[0] - times[1] > 1.5)
 })
 
 test('sleep and ground poses stay relaxed even when he has waited a long time', () => {

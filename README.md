@@ -10,13 +10,13 @@ Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs off
 
 Tap or stroke Biscuit to ruffle his fur. Try **Leg rubs** or **Paw rubs**, scratch his rump for a wiggle or tap his name tag to see it swing. Touch one eye and he’ll close just that eye. You can pet his furry muzzle and chin. He only growls if you touch his black nose or inside his mouth. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
 
-When Biscuit looks at you, watch for his ears to perk up just before he tilts his head. Sometimes he’ll try the other side too, especially if you’re keeping him waiting for a throw.
+When Biscuit looks at you, watch for his ears to perk up just before he tilts his head. Sometimes he’ll try the other side too.
 
 Choose **Fetch** and point at the grass. The dots show the throw and bounces, and the ring marks where the ball will stop. Click to throw, or drag and release on a touchscreen. Choose **Cancel** or press **Esc** to put the ball away.
 
-While aiming, use **WASD** to walk, or drag with the mouse or two fingers. Drag sideways to turn and up or down to walk. Biscuit stands side-on and turns his head to watch the ball in your hand. He steps forward or backs up as you move. Walk past him quickly and he may lose sight of the ball for a moment before he plants a front paw and turns to follow you. Once you throw, the view stays still unless you move it.
+While aiming, use **WASD** to walk, or drag with the mouse or two fingers. Drag sideways to turn and up or down to walk. Biscuit quickly steps into a side-on stance and keeps his head level as he watches the ball in your hand. He steps forward or backs up as you move, and runs to catch up if you get too far away. Walk past him quickly and he may lose sight of the ball for a moment before he plants a front paw and turns to follow you. Once you throw, the view stays still unless you move it.
 
-Biscuit walks to short throws, trots a little farther and sprints after long ones. He slows down and bends his front legs to scoop up the ball. Sometimes he curves in a little too late or overcorrects and misses on the other side. He braces on his front paws, skids sideways and takes a few steps back toward the ball as he regains his footing. Once he has the ball, he plants one front paw and steps around it to head back to you. After dropping it, he looks up at you for another throw. Tap the ball to aim again, or choose **Stop** during a chase to bring him back.
+As soon as you throw, Biscuit whips his head around and pushes off. He walks to short throws, trots a little farther and sprints after long ones. He slows down and bends his front legs to scoop up the ball. Sometimes he curves in a little too late or overcorrects and misses on the other side. He braces on his front paws, skids sideways and takes a few steps back toward the ball as he regains his footing. Once he has the ball, he plants one front paw and steps around it to head back to you. After dropping it, he looks up at you for another throw. Tap the ball to aim again, or choose **Stop** during a chase to bring him back.
 
 Biscuit naps for a minute or two when the meadow is quiet or after five quick retrieves. He’ll sleep through throws, and won’t chase those balls when he wakes. Pat him or ask for a trick to wake him sooner.
 

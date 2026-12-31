@@ -9,12 +9,12 @@ const pitchAxis = new Vector3(1, 0, 0)
 const vertical = new Vector3(0, 1, 0)
 const direction = new Vector3()
 const gaze = new Euler()
-const waitingPose = new Quaternion()
+const waitingPose = new Quaternion(), chest = new Quaternion()
 
 export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const { root, sway, body, face, legs, tail } = rig
   const { sit, rest, pet, curiosity } = dog
-  const { bend, grip, jaw: hold, anticipation, expectant, glance, skid, tracking } = dog.fetch
+  const { bend, grip, jaw: hold, anticipation, expectant, glance, skid, tracking, launch } = dog.fetch
   const brace = skid?.brace ?? 0, bank = skid?.bank ?? 0
   const turn = dog.fetch.stepTurn
   const { sprint, trot } = dog
@@ -106,7 +106,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     }
   }
   const swayHead = (1 - rest) * (1 - curiosity.ears) * 0.031 * Math.sin(t * 1.17)
-  const eyeContact = Math.max(expectant, curiosity.focus)
+  const eyeContact = Math.max(expectant, curiosity.ears)
   const nuzzle = relaxed * (1 - roll) * (1 - hold)
   const sniff = dog.fetch.active ? 0 : dog.sniff * upright * (1 - expectant) * (1 - rest) * (1 - relaxed) * (1 - run)
   // Extend the neck along the spine as the cheek comes down to the grass.
@@ -150,13 +150,16 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     const pitch = Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))
     gaze.set(pitch, yaw, 0, 'YXZ')
     face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), tracking)
-  } else if (dog.fetch.aiming && !dog.resting && upright === 1) {
-    // The neck follows the ball in the hand, not the dotted arc. Retain the
-    // body's limited, delayed yaw response even when the hand races past.
-    body.worldToLocal(direction.copy(dog.fetch.path.start)).sub(face.node.position)
+  } else if ((dog.fetch.aiming || launch) && !dog.resting && upright === 1) {
+    // Keep his eyes level even as the chest rocks under him. Let the nose
+    // lift into the lob after release without tipping all the way back.
+    const ball = dog.fetch.aiming ? dog.fetch.path.start : dog.fetch.ball
+    face.node.getWorldPosition(direction)
+    direction.subVectors(ball, direction)
     const elevation = Math.atan2(direction.y, Math.max(0.28, Math.hypot(direction.x, direction.z)))
-    gaze.set(-elevation, dog.look, swayHead, 'YXZ')
-    face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), anticipation)
+    gaze.set(clamp(-elevation, -0.58, 0.4), dog.look, 0, 'YXZ')
+    waitingPose.setFromEuler(gaze).premultiply(chest.copy(body.quaternion).invert())
+    face.node.quaternion.slerp(waitingPose, dog.fetch.aiming ? anticipation : launch)
   } else if (eyeContact) {
     // Sight along the muzzle at the viewer. Undo the raised chest of a sit
     // first, so the tilt starts from level even when he's looking sideways.

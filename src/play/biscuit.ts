@@ -51,8 +51,9 @@ export class Biscuit {
   get stride() {
     // Shorten the whole stride as his legs fold, then take small steps
     // around the ball instead of stretching the hind legs sideways.
-    const pivot = this.fetch.phase === 'return' || this.fetch.aiming ? clamp(Math.abs(this.turnSpeed) / 2.8) : 0
-    const shorten = Math.max(0.49 * this.fetch.bend ** 2, 0.44 * pivot, this.fetch.aiming ? 0.23 : 0)
+    const pivot = this.fetch.tightTurn ? clamp(Math.abs(this.turnSpeed) / 2.8) : 0
+    const shortStep = this.fetch.aiming ? 0.23 * (1 - this.trot) : 0
+    const shorten = Math.max(0.49 * this.fetch.bend ** 2, 0.44 * pivot, shortStep)
     return (0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2) * (1 - shorten)
   }
 
@@ -138,6 +139,8 @@ export class Biscuit {
 
   private changePose(dt: number, ready: boolean) {
     const wanted = this.resting ? 'sploot' : this.command
+    // Spring to his feet for the ball, even if it leaves the hand mid-rise.
+    if (wanted === 'stand' && (this.fetch.aiming || this.fetch.outbound)) dt *= 1.7
     if (this.progress === 1 && wanted !== 'stand' && wanted !== this.pose && this.pose !== 'sploot') {
       this.groundShift = this.pose === 'sit' ? -1 : 1
       this.pose = 'sploot'
@@ -181,9 +184,9 @@ export class Biscuit {
     const previousYaw = this.yaw
     const step = (skid ?? turnHome)?.move(this, dt) ?? this.steer(dt, player, near)
     // Change footfall timing as Biscuit accelerates, then settle back into a walk.
-    const chasing = this.fetch.pace > 0
-    this.trot = damp(this.trot, chasing ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
-    this.sprint = damp(this.sprint, chasing ? smooth(clamp((this.speed - 1.4) / 1.04)) : 0, 9, dt)
+    const running = this.fetch.pace > 0 || this.fetch.aiming
+    this.trot = damp(this.trot, running ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
+    this.sprint = damp(this.sprint, running ? smooth(clamp((this.speed - 1.4) / 1.04)) : 0, 9, dt)
     // The paws travel around the body on turns, but brace against the ground in a skid.
     const turn = this.progress ? 0 : wrap(this.yaw - previousYaw)
     this.step += Math.hypot(step, this.turnRadius * turn) * (1 - (skid?.brace ?? 0)) / this.stride
@@ -241,21 +244,30 @@ export class Biscuit {
     }
     // Let the muzzle clear the grass before swinging the ball around.
     const lifting = this.fetch.phase === 'return' ? this.fetch.bend : 0
-    const limit = dt * 2.8 * (1 - 0.85 * lifting ** 3)
-    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -limit, limit)
+    const launch = walk ? this.fetch.launch : 0
+    const response = 1 + launch
+    const limit = dt * (2.8 + 3.6 * launch) * (1 - 0.85 * lifting ** 3)
+    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 * response : 5.5, dt), -limit, limit)
     this.yaw = wrap(this.yaw + turn)
-    this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
+    this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14 * response, dt)
     const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
     const target = chase ? this.fetch.approachSpeed(pace) : Math.min(remaining * 3.4, pace)
     // From broadside, turn the shoulders into the chase before pushing off.
     const aligned = clamp(Math.cos(yaw - this.yaw))
     const speed = walk ? target * (chase ? aligned ** 3 : aligned) : 0
-    this.speed = damp(Math.max(0, this.speed), speed, 7, dt)
+    this.speed = damp(Math.max(0, this.speed), speed, 7 * response, dt)
     // Carry the last step through the bite rather than freezing on the approach mark.
     const step = scooping ? this.speed * dt : walk ? Math.min(remaining, this.speed * dt) : 0
     this.x += step * Math.sin(this.yaw)
     this.z += step * Math.cos(this.yaw)
-    this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
+    // Lead with the muzzle at release, then straighten as the shoulders catch up.
+    if (launch) {
+      const lead = launch * clamp(wrap(yaw - this.yaw) * 0.65, -0.65, 0.65)
+      const change = damp(0, lead - this.look, 6 + 12 * launch, dt)
+      this.look += clamp(change, -7.5 * dt, 7.5 * dt)
+    } else {
+      this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
+    }
     return step
   }
 }

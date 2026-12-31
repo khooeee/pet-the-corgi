@@ -88,10 +88,12 @@ test('the inside forepaw bears the first step, then the shoulders lead the hips 
 })
 
 test('a nearby throw stays tight and a recovery that already faces home needs only a partial turn', (t) => {
-  for (const miss of [false, true]) {
+  // The quicker launch gives him a straighter approach. Aim just beyond
+  // the shoulder as well as beside it to exercise a full U-turn.
+  for (const [x, minSweep] of [[0.25, 2.9], [0.32, 3], [0, 0]]) {
+    const miss = x === 0
     const rng = t.mock.method(Math, 'random', () => miss ? 0.1 : 0.7)
-    // Aim the short throw just past his waiting shoulder for a full U-turn.
-    const { dog, game, player, advance } = pickup(60, miss ? 0 : 0.25, miss ? 1 : -1)
+    const { dog, game, player, advance } = pickup(60, x, miss ? 1 : -1)
     const start = { x: dog.x, z: dog.z }
     let sweep = 0, offset = 0
     for (let i = 0; i < 150 && game.turnHome; i++) {
@@ -100,7 +102,13 @@ test('a nearby throw stays tight and a recovery that already faces home needs on
       sweep += Math.abs(wrap(dog.yaw - yaw))
       offset = Math.max(offset, Math.abs(dog.x - start.x))
     }
-    assert.ok(!game.turnHome && (miss ? sweep < 1.5 : sweep > 3 && offset < 0.28))
+    assert.ok(!game.turnHome)
+    if (miss) assert.ok(sweep < 1.5)
+    else {
+      const home = dog.beside(player)
+      assert.ok(offset < 0.28 && sweep > minSweep)
+      assert.ok(Math.abs(wrap(dog.yaw - Math.atan2(home.x - dog.x, home.z - dog.z))) < 0.03)
+    }
     for (let i = 0; i < 750 && game.active; i++) advance()
     assert.ok(game.phase === 'ready' && distance(dog, player) < 1.4)
     rng.mock.restore()
