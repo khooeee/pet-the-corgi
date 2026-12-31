@@ -16,10 +16,8 @@ export class Petting {
   private lids = 0
   private guardTime = 0
   private tension = 0
-  private side = 0
   private protectEye = false
   flinch = 0
-  turn = 0
   squint = 0
   held = false
   joy = 0
@@ -50,11 +48,10 @@ export class Petting {
     this.patTimeLeft = this.pats === patsToClose ? closeSeconds + 1 : patWindow
   }
 
-  pullAway(spot: 'eye' | 'snout', x: number) {
+  warn(spot: 'eye' | 'snout') {
     this.release()
     this.excitement = 0
     this.guardTime = 0.55
-    this.side = x < -0.005 ? 1 : -1
     this.protectEye = spot === 'eye'
   }
 
@@ -77,7 +74,6 @@ export class Petting {
     const guarding = this.guardTime > 0
     this.tension = clamp(this.tension + dt * (guarding ? 5 : -1.8))
     this.flinch = damp(this.flinch, guarding ? 1 : 0, guarding ? 12 : 5, dt)
-    this.turn = damp(this.turn, guarding ? this.side : 0, guarding ? 8 : 5, dt)
     this.squint = damp(this.squint, this.protectEye && this.guardTime > 0.38 ? 0.8 : 0, 18, dt)
 
     // A held press can sustain closed eyes, but only separate pats count.
@@ -88,7 +84,7 @@ export class Petting {
 
     // A tap lasts long enough to settle in. More strokes extend the same response.
     if (!this.held) this.touchTimeLeft = Math.max(0, this.touchTimeLeft - dt)
-    this.progress = clamp(this.progress + dt * (guarding ? -3 : this.active ? 1.55 : -0.85))
+    this.progress = clamp(this.progress + dt * (this.active && !guarding ? 1.55 : -0.85))
     this.excitement = Math.max(0, this.excitement - dt * 0.17)
     this.joy = damp(this.joy, this.excitement, 3, dt)
 

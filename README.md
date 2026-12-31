@@ -8,7 +8,7 @@ Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh cor
 
 Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs offline. Sound starts with your first interaction in the meadow.
 
-Tap or stroke Biscuit to ruffle his fur. He likes forehead pats and cheek scratches. Scratch his rump for a wiggle. He pulls away if you touch his eyes or snout. He stays alert while standing or sitting. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
+Tap or stroke Biscuit to ruffle his fur. He likes forehead pats and cheek scratches. Scratch his rump for a wiggle. He growls if you touch his eyes or snout. He stays alert while standing or sitting. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
 
 Choose **Fetch** and point at the grass. The dots show the throw and bounces, and the ring marks where the ball will stop. Click to throw, or drag and release on a touchscreen. Choose **Cancel** or press **Esc** to put the ball away.
 
