@@ -34,8 +34,10 @@ test('a tap follows the clicked patch of fur through a head tilt, then fades', (
   const move = hit.object.localToWorld(local)
   assert.ok(move.distanceTo(hit.point) > 0.005)
   assert.ok(move.distanceTo(new Vector3(center.x, center.y, center.z)) < 1e-6)
-  assert.ok(center.w > 0.6 && center.w < 0.8)
-  advance(18)
+  advance(15)
+  // At 0.8 seconds the ripple should be halfway through settling.
+  assert.ok(Math.abs(center.w - 0.5) < 1e-6)
+  advance(49)
   assert.ok(ruffles.centers.every((spot) => spot.w === 1))
 })
 
@@ -47,16 +49,16 @@ test('overlapping taps settle independently and drags leave a bounded trail', ()
   fur.touch(surface, new Vector3(0.2, 0, 0), 0.3)
   fur.update(0.4)
   assert.deepEqual(active().map((spot) => spot.x), [-0.2, 0.2])
-  fur.update(0.9)
+  fur.update(1.7)
   assert.deepEqual(active().map((spot) => spot.x), [0.2])
   const direction = new Vector3(1, 0, 0)
   for (let i = 0; i < 120; i++) {
-    const t = 1 + i / 60
+    const t = 2 + i / 60
     fur.touch(surface, new Vector3(i / 600, 0, 0), t, direction)
     fur.update(t)
   }
   assert.ok(active().length > 1 && active().length <= 4)
   assert.ok(fur.sweeps.some((sweep) => sweep.x > 0.5))
-  fur.update(4)
+  fur.update(6)
   assert.equal(active().length, 0)
 })

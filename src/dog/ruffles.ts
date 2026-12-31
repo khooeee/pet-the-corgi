@@ -1,6 +1,6 @@
 import { type Object3D, Vector3, Vector4 } from 'three'
 
-const lifetime = 0.8
+const lifetime = 1.6
 
 // Keep a short trail so the previous tuft can settle as the hand moves on.
 export class Ruffles {
@@ -15,7 +15,7 @@ export class Ruffles {
   readonly sweeps = this.spots.map(() => new Vector3())
 
   touch(node: Object3D, point: Vector3, time: number, sweep?: Vector3) {
-    // Each tap gets its own wave. Sample continuous motion at most five times a second.
+    // Each tap starts a wave. A drag moves the newest wave until the next one is due.
     if (!sweep || time - this.spots[this.current].start >= lifetime / this.spots.length) {
       this.current = (this.current + 1) % this.spots.length
       this.spots[this.current].start = time
