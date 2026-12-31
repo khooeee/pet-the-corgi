@@ -7,7 +7,7 @@ import { wrap } from '../src/math.ts'
 import { Biscuit, distance } from '../src/play/biscuit.ts'
 import { Walk } from '../src/play/walk.ts'
 
-function setup(fps: number) {
+function setup(fps: number, wait = 2) {
   const dog = new Biscuit(), player = new Walk(), rig = model()
   const game = dog.fetch, head = rig.face.node
   function tick() {
@@ -17,13 +17,89 @@ function setup(fps: number) {
   }
   for (let i = 0; i < 5 * fps; i++) tick()
   dog.aimFetch(player)
-  for (let i = 0; i < 2 * fps; i++) tick()
+  for (let i = 0; i < wait * fps; i++) tick()
   function error() {
     const toHand = game.path.start.clone().sub(head.getWorldPosition(new Vector3()))
     return head.getWorldDirection(new Vector3()).angleTo(toHand)
   }
   return { dog, player, game, rig, tick, error }
 }
+
+test('the first cue brings Biscuit side-on with his gaze on the ball in under half a second', () => {
+  for (const fps of [20, 60, 120]) {
+    const { dog, tick, error } = setup(fps, 0)
+    const start = { x: dog.x, z: dog.z }, step = dog.step
+    for (let i = 0; i < 0.4 * fps; i++) {
+      const yaw = dog.yaw, look = dog.look
+      tick()
+      assert.ok(Math.abs(wrap(dog.yaw - yaw)) * fps < 5.3 && Math.abs(dog.look - look) * fps < 7.1)
+    }
+    assert.ok(distance(dog, start) > 0.24 && dog.step - step > 0.8)
+    assert.ok(Math.abs(Math.cos(dog.yaw)) < 0.2 && error() < 0.04)
+    for (let i = 0; i < 0.25 * fps; i++) tick()
+    assert.ok(dog.pawSpeed < 0.04)
+  }
+})
+
+test('he gets up promptly from a trick to watch the ball', () => {
+  for (const command of ['sit', 'sploot', 'roll'] as const) {
+    const dog = new Biscuit(), player = new Walk()
+    dog.call(command)
+    for (let i = 0; i < 360; i++) dog.update(1 / 60, player)
+    assert.equal(dog[command], 1)
+    dog.aimFetch(player)
+    for (let i = 0; i < 78; i++) dog.update(1 / 60, player)
+    assert.equal(dog[command], 0)
+    assert.ok(Math.abs(Math.cos(dog.yaw)) < 0.2 && dog.pawSpeed < 0.05)
+  }
+})
+
+test('when left behind he runs to the hand, then settles without chasing the marker', () => {
+  for (const [fps, key] of [[20, 'KeyS'], [60, 'KeyA'], [120, 'KeyD']] as const) {
+    const { dog, player, game, rig, tick, error } = setup(fps)
+    player.keys.add(key)
+    let running = 0
+    for (let i = 0; i < 4.5 * fps; i++) {
+      if (i === 3 * fps) player.stop()
+      const before = distance(dog, game.path.start)
+      tick()
+      assert.ok(game.aiming && !game.outbound && !dog.curiosity.tilt)
+      const [left, right] = rig.face.eyes.map(eye => eye.open.getWorldPosition(new Vector3()))
+      assert.ok(Math.abs(left.y - right.y) < 0.001)
+      if (dog.sprint > 0.45 && dog.speed > 1.8) {
+        assert.ok(distance(dog, game.path.start) < before && error() < 0.15)
+        running += 1 / fps
+      }
+    }
+    assert.ok(running > 0.15 && distance(dog, player) < 1.5)
+    assert.ok(dog.pawSpeed < 0.01 && Math.abs(Math.cos(dog.yaw)) < 0.2 && error() < 0.04)
+  }
+})
+
+test('the muzzle leads a quick turn and push-off as soon as the ball leaves the hand', () => {
+  for (const fps of [20, 60, 120]) {
+    const { dog, game, rig, tick } = setup(fps)
+    const head = rig.face.node, start = head.getWorldDirection(new Vector3())
+    const yaw = dog.yaw
+    dog.throwBall()
+    for (let i = 1; i <= 0.3 * fps; i++) {
+      const look = dog.look
+      tick()
+      assert.ok(Math.abs(dog.look - look) * fps < 7.6)
+      for (const { foot, s } of rig.legs) {
+        const across = rig.root.worldToLocal(foot.getWorldPosition(new Vector3())).x * s
+        assert.ok(across > 0.02 && across < 0.16)
+      }
+      if (i === 0.1 * fps) {
+        const gaze = head.getWorldDirection(new Vector3())
+        assert.ok(start.angleTo(gaze) > 1 && gaze.y > 0.25)
+        assert.ok(Math.abs(wrap(dog.yaw - yaw)) > 0.5)
+      }
+    }
+    const bearing = Math.atan2(game.landing.x - dog.x, game.landing.z - dog.z)
+    assert.ok(Math.abs(wrap(dog.yaw - bearing)) < 0.1 && dog.speed > 1)
+  }
+})
 
 test('short forward and backward steps keep the same side facing the player and eyes on the ball', () => {
   for (const fps of [20, 60, 120]) {
@@ -114,16 +190,24 @@ test('a fast pass outruns the neck, then a planted walking turn lets him lead wi
   }
 })
 
-test('release or a new trick can interrupt the turn without waiting for the last step', () => {
-  for (const action of ['throw', 'sit']) {
+test('release, cancellation or a new trick can interrupt a turn or a catch-up run', () => {
+  for (const key of ['KeyD', 'KeyS']) for (const action of ['throw', 'cancel', 'sit']) {
     const { dog, player, game, tick } = setup(60)
-    player.keys.add('KeyD')
+    player.keys.add(key)
     for (let i = 0; i < 60; i++) tick()
-    assert.ok(game.stepTurn)
+    assert.ok(key === 'KeyD' ? game.stepTurn : dog.sprint > 0.5)
     player.stop()
     if (action === 'throw') dog.throwBall()
+    else if (action === 'cancel') game.cancelAim()
     else dog.call('sit')
-    assert.ok(!game.stepTurn && !game.aiming)
+    assert.ok(!game.watch && !game.aiming)
+    if (action === 'cancel') {
+      const speed = dog.pawSpeed
+      tick()
+      assert.equal(game.phase, 'idle')
+      assert.ok(dog.pawSpeed < speed)
+      continue
+    }
     if (action === 'throw') assert.ok(game.outbound && game.ball.equals(game.path.start))
     for (let i = 0; i < 900 && !dog.settled; i++) tick()
     assert.ok(dog.settled && (action === 'throw' ? game.phase === 'ready' : dog.sit === 1))

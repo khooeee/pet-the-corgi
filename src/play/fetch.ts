@@ -60,6 +60,15 @@ export class Fetch {
     return this.phase === 'chase' || this.phase === 'recover' || this.phase === 'pickup'
   }
 
+  // The turn and push-off happen in a burst, before the normal chase.
+  get launch() {
+    return this.phase === 'chase' ? 1 - smoothstep(this.elapsed, 0.32, 0.56) : 0
+  }
+
+  get tightTurn() {
+    return this.aiming || this.launch > 0 || this.phase === 'return'
+  }
+
   get pace() {
     if (this.path.range <= walkLimit) return 0
     if (this.phase === 'chase') return this.overrun?.pace ?? (this.path.range >= sprintRange ? 2.65 : 1.35)
@@ -185,7 +194,8 @@ export class Fetch {
     const waiting = this.phase === 'ready' && dog.settled && !player.moving && !dog.pet.active
     this.glance = damp(this.glance, this.phase === 'drop' ? 1 : 0, 8, dt)
     this.attention = clamp(this.attention + dt * (waiting ? 1.6 : -4))
-    this.anticipation = damp(this.anticipation, (this.aiming && !dog.resting) || waiting ? 1 : 0, 8, dt)
+    const alert = this.aiming && !dog.resting
+    this.anticipation = damp(this.anticipation, alert || waiting ? 1 : 0, alert ? 16 : 8, dt)
     // Lift as he starts the return turn, not before it. Ease out on cancellation too.
     if (!this.outbound) this.reach = Math.max(0, this.reach - dt / 0.4)
     if (!this.active || this.aiming) return

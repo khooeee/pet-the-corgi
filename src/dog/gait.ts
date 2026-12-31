@@ -39,7 +39,7 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const turn = time * dog.turnSpeed * (1 - brace) * (1 - 0.48 * bank)
   // Keep each paw on its own side during tight turns.
   const arcLimit = front ? 0.23 : 0.13
-  const tight = skid || dog.fetch.aiming || dog.fetch.phase === 'return'
+  const tight = skid || dog.fetch.tightTurn
   target.applyAxisAngle(up, tight ? arcLimit * Math.tanh(turn / arcLimit) : turn)
   // Follow a gently curving walk without sliding the planted paws sideways.
   if (dog.fetch.watch) target.x = s * clamp(s * (target.x + time * dog.fetch.watch.sidestep), 0.031, 0.155)

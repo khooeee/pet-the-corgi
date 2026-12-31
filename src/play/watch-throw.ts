@@ -6,6 +6,7 @@ const stance = 1.405 // almost broadside, with the chest turned slightly towards
 const neckLimit = 1.29
 
 export class WatchThrow {
+  private hurrying = true
   private side = 0
   private reverse = false
   private adjustingDepth = false
@@ -27,6 +28,7 @@ export class WatchThrow {
     // After several backing steps he's readier to change shoulders.
     const passed = across * this.side < (this.backed > 0.8 ? -0.15 : -0.33)
     if (!this.turn && near > 1.05 && passed) {
+      this.hurrying = false
       this.side *= -1
       this.reverse = false
       this.backed = 0
@@ -51,7 +53,8 @@ export class WatchThrow {
     let gaze = Math.atan2(lateral, forward)
     if (Math.abs(gaze) > 2.7 && dog.look * gaze < 0) gaze = -gaze
     const target = clamp(gaze, -neckLimit, neckLimit)
-    dog.look += clamp(damp(0, target - dog.look, 26, dt), -4.6 * dt, 4.6 * dt)
+    const limit = (this.hurrying ? 7 : 4.6) * dt
+    dog.look += clamp(damp(0, target - dog.look, this.hurrying ? 36 : 26, dt), -limit, limit)
   }
 
   private walk(dog: Biscuit, player: Walker, dt: number, across: number, depthGap: number, near: number) {
@@ -86,18 +89,27 @@ export class WatchThrow {
       heading -= this.side * yielding * inward * 1.35
     }
     const error = wrap(heading - dog.yaw)
-    dog.turnSpeed = damp(dog.turnSpeed, clamp(6 * error, -2.45, 2.45), 17, dt)
+    // Hurry on the first cue or when left behind. Keep that pace until
+    // he's back in position so he doesn't alternate running and walking.
+    if (near > 2.1) this.hurrying = true
+    else if (gap < 0.1 && Math.abs(error) < 0.08 && dog.pawSpeed < dog.walkSpeed) this.hurrying = false
+    const quick = this.hurrying ? 2.1 : 1
+    dog.turnSpeed = damp(dog.turnSpeed, quick * clamp(6 * error, -2.45, 2.45), 17 * quick, dt)
     dog.yaw = wrap(dog.yaw + dog.turnSpeed * dt)
     // Ease off instead of trying to match a long walk in reverse. If the
     // player stops short of passing him, he can still finish the step.
     const backPace = 0.45 - 0.32 * yielding
-    const pace = this.reverse ? -backPace : dog.walkSpeed
+    // Run only nose-first, braking to a trot before the final short steps.
+    const forward = this.hurrying ? clamp(gap * 3.2, 1.35, 2.65) : dog.walkSpeed
+    const pace = this.reverse ? -backPace * quick : forward
     const speed = walking ? pace * clamp(gap * 7) * clamp(Math.cos(error)) : 0
-    dog.speed = damp(dog.speed, speed, 9, dt)
+    // Build up to a run over a few strides, but brake promptly on arrival.
+    const response = speed > 1.4 ? 9 : 9 * quick
+    dog.speed = damp(dog.speed, speed, walking ? response : 18, dt)
     // Take slightly diagonal steps around a slow pan. Otherwise backing up
     // carries him away from the hand until he has to turn to correct it.
-    const width = ahead ? 0 : Math.min(0.21, Math.abs(dog.speed) * 0.64)
-    this.sidestep = damp(this.sidestep, this.side * clamp(depthGap * 3, -width, width), 10, dt)
+    const width = ahead ? 0 : Math.min(0.21 * quick, Math.abs(dog.speed) * 0.64)
+    this.sidestep = damp(this.sidestep, this.side * clamp(depthGap * 3 * quick, -width, width), 10 * quick, dt)
     const step = dog.speed * dt, shift = this.sidestep * dt
     const x = dog.x + step * Math.sin(dog.yaw) + shift * Math.cos(dog.yaw)
     const z = dog.z + step * Math.cos(dog.yaw) - shift * Math.sin(dog.yaw)
