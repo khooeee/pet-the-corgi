@@ -20,10 +20,8 @@ export class Fetch {
   private pastBall = false
   private replay = false
   spin = 0
-  framing = 0
   overview = 0
   anticipation = 0
-  lookDown = 0
 
   get active() {
     return this.phase !== 'idle' && this.phase !== 'ready'
@@ -94,20 +92,21 @@ export class Fetch {
     // On an overrun, pass just alongside the ball and brake a body length beyond it.
     const angle = Math.atan2(this.landing.x - dog.x, this.landing.z - dog.z)
     const forward = this.pastBall ? 0.98 : -0.4
-    const side = this.pastBall ? 0.31 : 0
+    const side = this.pastBall ? (this.path.side < 0 ? -0.31 : 0.31) : 0
     this.goal.copy(this.landing)
     this.goal.x += forward * Math.sin(angle) + side * Math.cos(angle)
     this.goal.z += forward * Math.cos(angle) - side * Math.sin(angle)
   }
 
   update(dt: number, dog: Biscuit, player: Walker) {
-    const flying = this.phase === 'chase' && this.elapsed < this.path.duration
-    const track = this.active && !this.aiming && !flying
-    this.framing = damp(this.framing, track ? 1 : 0, track ? 12 : 4, dt)
-    this.overview = damp(this.overview, this.aiming || flying ? 1 : 0, this.aiming || flying ? 10 : 2.6, dt)
+    // Keep the exact view at release, even for a quick throw during the rise.
+    if (this.aiming) {
+      this.overview = damp(this.overview, 1, 10, dt)
+      this.path.moveWith(player)
+    } else if (this.phase === 'idle') {
+      this.overview = damp(this.overview, 0, 4, dt)
+    }
     this.anticipation = damp(this.anticipation, this.aiming ? 1 : 0, 8, dt)
-    const returning = this.phase === 'offer' || this.phase === 'drop' || this.phase === 'ready'
-    this.lookDown = damp(this.lookDown, returning ? 1 : 0, 5, dt)
     if (!this.active || this.aiming) return
     if (player.moving && (this.phase === 'offer' || this.phase === 'return')) {
       if (this.phase === 'offer') this.enter('return')

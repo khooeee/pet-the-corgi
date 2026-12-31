@@ -1,6 +1,6 @@
 import { MathUtils, PerspectiveCamera } from 'three'
-import { clamp, wrap } from '../math.ts'
-import { distance, type Biscuit } from './biscuit.ts'
+import { clamp } from '../math.ts'
+import type { Biscuit } from './biscuit.ts'
 import type { Walk } from './walk.ts'
 
 export function viewpoint() {
@@ -13,34 +13,29 @@ export function viewpoint() {
     camera.updateProjectionMatrix()
   }
   function update(player: Walk, dog: Biscuit) {
-    const { roll, sit, sploot, fetch } = dog
-    // Rise to see the throwing lane, then follow the chase without moving the player.
-    const { overview } = fetch
-    const tracking = fetch.framing * (1 - overview)
-    const follow = tracking * MathUtils.smoothstep(distance(dog, player), 1.8, 4.6)
-    const dx = dog.x - player.x, dz = dog.z - player.z
-    // On a wide throw, keep both the ball and the approaching dog in view.
-    const lead = fetch.outbound ? MathUtils.smoothstep(distance(dog, fetch.landing), 0.5, 1.6) * 0.5 : 0
-    const bearing = Math.atan2(dx + lead * (fetch.landing.x - dog.x), -dz - lead * (fetch.landing.z - dog.z))
-    const yaw = player.yaw + tracking * wrap(bearing - player.yaw)
-    const height = 0.48 + 0.009 * player.motion * Math.sin(player.stride) + 1.24 * overview + 0.42 * follow
+    const { yaw } = player
+    const { overview, phase } = dog.fetch
+    // During fetch only the player controls the view. No bob or pose adjustments.
+    const { roll, sit, sploot } = phase === 'idle' ? dog : { roll: 0, sit: 0, sploot: 0 }
+    const bob = phase === 'idle' ? 0.009 * player.motion * Math.sin(player.stride) : 0
+    const height = 0.48 + bob + 1.24 * overview
     // Make room for the full length of the dog on a narrow screen.
     const lying = roll + sploot
     const space = Math.max(0, 0.64 / halfWidth - 1.29) * lying + 0.12 * sit
-    const retreat = MathUtils.lerp(Math.max(space, fetch.framing * (0.77 / halfWidth - 1.27), 0.18 * tracking), 0.96, overview)
+    const retreat = MathUtils.lerp(space, 1.23, overview)
     const center = Math.max(0, 0.43 - halfWidth)
     // Keep the sideways travel visible. Only pan for a roll on narrower screens.
     const pan = clamp(0.56 - halfWidth, 0, 0.065) * roll ** 2
     const shift = (center * (1 - sit - lying) + 0.115 * sploot + 0.13 * sit - pan) * (1 - overview)
     camera.position.set(
-      player.x + 0.48 * dx * follow - Math.sin(yaw) * retreat + Math.cos(yaw) * shift,
+      player.x - Math.sin(yaw) * retreat + Math.cos(yaw) * shift,
       height,
-      player.z + 0.48 * dz * follow + Math.cos(yaw) * retreat + Math.sin(yaw) * shift,
+      player.z + Math.cos(yaw) * retreat + Math.sin(yaw) * shift,
     )
     // Look down as the forepaws reach forward, then hold steady through the turn.
     const crouch = 1 - (1 - roll) ** 3
-    const extra = 0.045 * sit - 0.067 * Math.min(1, crouch + sploot) + 0.095 * space - 0.08 * fetch.lookDown
-    camera.rotation.set(MathUtils.lerp(player.pitch + extra, -0.42, overview) - 0.048 * follow, -yaw, 0, 'YXZ')
+    const extra = 0.045 * sit - 0.067 * Math.min(1, crouch + sploot) + 0.095 * space
+    camera.rotation.set(player.pitch + extra - 0.308 * overview, -yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
   }
   return { camera, resize, update }

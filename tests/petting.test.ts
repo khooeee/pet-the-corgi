@@ -136,6 +136,34 @@ test('a back scratch becomes a gentle lean with all paws planted', () => {
   }
 })
 
+test('one rump scratch swings the hips side to side, then settles without sliding the paws', () => {
+  for (const command of ['stand', 'sit', 'sploot', 'roll'] as const) {
+    const { dog, rig, advance } = visit()
+    dog.call(command)
+    advance(1.5)
+    const rear = () => rig.root.worldToLocal(rig.tail.getWorldPosition(new Vector3())).x
+    const center = rear()
+    const feet = rig.legs.map(({ foot }) => foot.getWorldPosition(new Vector3()))
+    dog.stroke('rump', 0.22)
+    let left = 0, right = 0
+    for (let i = 0; i < 120; i++) {
+      advance(1 / 60)
+      const x = rear() - center
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      if (command === 'stand') {
+        for (const [j, { foot }] of rig.legs.entries()) {
+          assert.ok(foot.getWorldPosition(new Vector3()).distanceTo(feet[j]) < 0.012)
+        }
+      }
+    }
+    const reach = command === 'stand' ? 0.05 : 0.022
+    assert.ok(left < -reach && right > reach)
+    advance(1.5)
+    assert.ok(Math.abs(rear() - center) < 0.002)
+  }
+})
+
 test('holding a pat keeps Biscuit content until released or given another cue', () => {
   const { dog, advance } = visit()
   dog.stroke('head', 0.22)

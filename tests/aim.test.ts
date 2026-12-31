@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector2, Vector3 } from 'three'
 import { wrap } from '../src/math.ts'
+import { aimGesture } from '../src/play/aim-gesture.ts'
 import { Biscuit, distance } from '../src/play/biscuit.ts'
 import { viewpoint } from '../src/play/camera.ts'
 import { Walk } from '../src/play/walk.ts'
@@ -13,6 +14,7 @@ function setup(width = 1280, height = 720, yaw = 0) {
   view.resize(width, height)
   function advance(frames = 1) {
     for (let i = 0; i < frames; i++) {
+      player.update(1 / 60, game.aiming ? dog : undefined)
       dog.update(1 / 60, player)
       view.update(player, dog)
     }
@@ -82,6 +84,85 @@ test('a throw follows the preview through both bounces, then stops at the marker
     advance()
   }
   assert.ok(game.ball.equals(marker))
+})
+
+test('walking and turning carry the throw while Biscuit holds his ground and watches the new target', () => {
+  const { game, player, dog, camera, advance } = setup()
+  const start = { x: dog.x, z: dog.z }
+  game.path.aim(camera, new Vector2(0.26, 0.32), player)
+  const hand = game.path.start.clone().project(camera)
+  const ring = game.landing.clone().project(camera)
+  player.keys.add('KeyW')
+  advance(90)
+  assert.ok(player.z < -0.5 && distance(player, dog) >= 0.73)
+  player.stop()
+  player.keys.add('KeyA')
+  advance(100)
+  player.stop()
+  player.look(1.1, 0)
+  advance(150)
+  assert.ok(player.x < -2 && distance(start, dog) < 1e-6)
+  assert.ok(hand.distanceTo(game.path.start.clone().project(camera)) < 1e-6)
+  assert.ok(ring.distanceTo(game.landing.clone().project(camera)) < 1e-6)
+  const target = Math.atan2(game.landing.x - dog.x, game.landing.z - dog.z)
+  assert.ok(Math.abs(wrap(target - dog.yaw - dog.look)) < 0.04)
+  const release = game.path.start.clone()
+  dog.throwBall()
+  assert.ok(game.ball.equals(release))
+  advance(1200)
+  assert.ok(game.phase === 'ready' && distance(player, dog) < 1.4)
+})
+
+test('mouse drags and two fingers move the player without throwing, one finger and clicks still throw', () => {
+  const { dog, player } = setup()
+  let point = [0, 0]
+  const aim = aimGesture(player, dog, (x, y) => { point = [x, y] })
+  const mouse = { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 300 }
+  const touch = { ...mouse, pointerType: 'touch', pointerId: 2 }
+  const second = { ...touch, pointerId: 3 }
+  for (const e of [mouse, touch]) {
+    const previous = { x: player.x, z: player.z, yaw: player.yaw }
+    aim.down(e)
+    if (e === touch) aim.down(second)
+    const moved = { ...e, clientX: 150, clientY: 220 }
+    aim.move(moved, 0.002)
+    if (e === touch) assert.ok(!aim.up(second))
+    assert.ok(!aim.up(moved))
+    assert.ok(distance(player, previous) > 0.1 && player.yaw !== previous.yaw)
+    aim.down(e)
+    const release = e === touch ? moved : mouse
+    aim.move(release, 0.002)
+    assert.ok(aim.up(release))
+    assert.deepEqual(point, [release.clientX, release.clientY])
+  }
+  aim.down(touch)
+  aim.cancel()
+  assert.ok(!aim.up(touch))
+})
+
+test('the view holds at release through pickup, return and delivery even on a quick throw', (t) => {
+  for (const frames of [2, 90]) {
+    const { dog, player, game, camera, advance } = setup()
+    game.cancelAim()
+    advance(120)
+    player.keys.add('KeyD')
+    dog.aimFetch(player)
+    advance(frames)
+    player.stop()
+    game.path.aim(camera, new Vector2(-0.65, 0.7), player)
+    const atRelease = camera.matrixWorld.clone()
+    const rng = t.mock.method(Math, 'random', () => 0.1)
+    dog.throwBall()
+    rng.mock.restore()
+    for (let i = 0; i < 960; i++) {
+      advance()
+      assert.ok(camera.matrixWorld.equals(atRelease))
+    }
+    assert.equal(game.phase, 'ready')
+    dog.call('sit')
+    advance(120)
+    assert.ok(camera.position.y < 0.5)
+  }
 })
 
 test('distance sets the gait and only a long sprint can overshoot, turn back and retrieve', (t) => {

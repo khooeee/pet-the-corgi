@@ -81,6 +81,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
   function fetchBall() {
     if (dog.fetch.aiming) {
       dog.fetch.cancelAim()
+      dog.arriving = true
       hint('Throw cancelled')
       return
     }
@@ -89,12 +90,14 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
       return
     }
     start()
-    player.stop()
+    player.target = undefined
+    for (const key of player.keys) if (key.startsWith('Arrow')) player.keys.delete(key)
     player.pitch = -0.142
     dog.aimFetch(player)
-    hint(matchMedia('(pointer:coarse)').matches ? 'Drag to aim · Release to throw' : 'Click to throw · Esc to cancel')
+    hint(matchMedia('(pointer:coarse)').matches ? 'Two fingers to move · One to throw' : 'WASD to walk · Drag to turn · Click to throw')
   }
   function throwBall() {
+    player.stop()
     dog.throwBall()
     hint('Fetch, Biscuit!')
   }
@@ -163,7 +166,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
         aim.nudge(dx * 16, dy * 12)
         return
       }
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyP'].includes(e.code)) return
+      if (e.code === 'KeyP') return
     }
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     const actions: Record<string, () => void> = {
@@ -181,7 +184,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
       ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)
     ) {
       e.preventDefault()
-      player.keys.add(e.code)
+      if (!e.repeat) player.keys.add(e.code)
       start()
     }
   })
