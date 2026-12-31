@@ -20,8 +20,8 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
     assert.ok(!toy.ball.visible)
     function advance() {
       dog.update(1 / fps, player)
-      pose(rig, dog)
       view.update(player, dog)
+      pose(rig, dog, view.camera.position)
       toy.update()
       toy.ball.updateMatrixWorld()
     }
@@ -69,6 +69,49 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
       advance()
       assert.ok(game.phase === 'ready' && toy.ball.visible && toy.ball.position.equals(returned))
     }
+  }
+})
+
+test('Biscuit follows the drop, then looks up at the player until the next throw', () => {
+  const rig = model()
+  const head = rig.face.node
+  const gaze = () => head.getWorldDirection(new Vector3())
+  for (const aimFrames of [2, 90]) {
+    const dog = new Biscuit(), player = new Walk(), view = viewpoint()
+    view.resize(390, 844)
+    player.yaw = 1.3
+    function advance(frames = 1) {
+      for (let i = 0; i < frames; i++) {
+        dog.update(1 / 60, player)
+        view.update(player, dog)
+        pose(rig, dog, view.camera.position)
+      }
+    }
+    advance(480)
+    dog.aimFetch(player)
+    advance(aimFrames)
+    dog.throwBall()
+    for (let i = 0; i < 900 && dog.fetch.active; i++) advance()
+    assert.equal(dog.fetch.phase, 'ready')
+    assert.ok(gaze().y < -0.18)
+    const ball = dog.fetch.ball.clone()
+    advance(18)
+    assert.ok(dog.fetch.expectant > 0 && dog.fetch.expectant < 1)
+    advance(40)
+    const toPlayer = view.camera.position.clone().sub(head.getWorldPosition(new Vector3()))
+    assert.ok(gaze().angleTo(toPlayer) < 0.03 && gaze().y > 0.18)
+    assert.ok(rig.face.ears.every((ear) => ear.rotation.x > 0.1))
+    const wag = Array.from({ length: 60 }, () => {
+      advance()
+      assert.ok(gaze().angleTo(toPlayer) < 0.03)
+      return rig.tail.rotation.y
+    })
+    assert.ok(Math.min(...wag) < -0.3 && Math.max(...wag) > 0.3)
+    assert.ok(dog.fetch.ball.equals(ball))
+    dog.aimFetch(player)
+    advance(30)
+    assert.equal(dog.fetch.expectant, 0)
+    assert.ok(gaze().y < 0.1)
   }
 })
 

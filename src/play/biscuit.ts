@@ -157,6 +157,26 @@ export class Biscuit {
       this.resting = !this.resting
       this.wait = this.resting ? 6 : 18
     }
+    this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
+    const { skid } = this.fetch
+    const previousYaw = this.yaw
+    const step = skid ? skid.move(this, dt) : this.steer(dt, player, near)
+    // Change footfall timing as Biscuit accelerates, then settle back into a walk.
+    const chasing = this.fetch.pace > 0
+    this.trot = damp(this.trot, chasing ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
+    this.sprint = damp(this.sprint, chasing ? smooth(clamp((this.speed - 1.4) / 1.04)) : 0, 9, dt)
+    // The paws travel around the body on turns, but brace against the ground in a skid.
+    const turn = this.progress ? 0 : wrap(this.yaw - previousYaw)
+    this.step += Math.hypot(step, this.turnRadius * turn) * (1 - (skid?.brace ?? 0)) / this.stride
+    this.expression(dt)
+    if (!this.fetch.aiming && distance(this, player) < 0.73) {
+      const a = Math.atan2(this.x - player.x, this.z - player.z)
+      this.x = player.x + 0.73 * Math.sin(a)
+      this.z = player.z + 0.73 * Math.cos(a)
+    }
+  }
+
+  private steer(dt: number, player: Walker, near: number) {
     const forward = 1.29
     const side = 0.15
     const chase = this.fetch.outbound
@@ -166,7 +186,6 @@ export class Biscuit {
     }
     const remaining = distance(this, goal)
     if (remaining < (chase ? 0.02 : 0.052)) this.arriving = false
-    this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
     const viewer = Math.atan2(player.x - this.x, player.z - this.z)
     const watching = chase || this.fetch.aiming
     const angle = watching ? Math.atan2(this.fetch.landing.x - this.x, this.fetch.landing.z - this.z) : viewer
@@ -187,28 +206,17 @@ export class Biscuit {
         yaw = viewer + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    const limit = dt * (this.fetch.phase === 'recover' ? 4.4 : 2.8)
+    const limit = dt * 2.8
     const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -limit, limit)
     this.yaw = wrap(this.yaw + turn)
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
     const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
     const speed = walk ? Math.min(remaining * 3.4, pace) * clamp(Math.cos(yaw - this.yaw)) : 0
     this.speed = damp(this.speed, speed, 7, dt)
-    // Change footfall timing as Biscuit accelerates, then settle back into a walk.
-    const chasing = this.fetch.pace > 0
-    this.trot = damp(this.trot, chasing ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
-    this.sprint = damp(this.sprint, chasing ? smooth(clamp((this.speed - 1.4) / 1.04)) : 0, 9, dt)
     const step = walk ? Math.min(remaining, this.speed * dt) : 0
     this.x += step * Math.sin(this.yaw)
     this.z += step * Math.cos(this.yaw)
-    // The paws still travel around the body when he turns in place.
-    this.step += Math.hypot(step, this.progress ? 0 : this.turnRadius * turn) / this.stride
     this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
-    this.expression(dt)
-    if (!this.fetch.aiming && distance(this, player) < 0.73) {
-      const a = Math.atan2(this.x - player.x, this.z - player.z)
-      this.x = player.x + 0.73 * Math.sin(a)
-      this.z = player.z + 0.73 * Math.cos(a)
-    }
+    return step
   }
 }

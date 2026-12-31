@@ -14,7 +14,7 @@ Choose **Fetch** and point at the grass. The dots show the throw and bounces, an
 
 While aiming, use **WASD** to walk, or drag with the mouse or two fingers. Drag sideways to turn and up or down to walk. Biscuit waits where he is and watches the ring. Once you throw, the view stays still unless you move it.
 
-Biscuit walks to short throws, trots a little farther and sprints after long ones. Sometimes he runs right past the ball and has to double back. Tap the returned ball to aim again, or choose **Stop** during a chase to bring him back.
+Biscuit walks to short throws, trots a little farther and sprints after long ones. Sometimes he runs past the ball, skids through the grass and turns back for it. After dropping it, he looks up at you for another throw. Tap the ball to aim again, or choose **Stop** during a chase to bring him back.
 
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |
@@ -27,10 +27,10 @@ Biscuit walks to short throws, trots a little farther and sprints after long one
 | Start aiming or stop a round | Fetch or Stop | F |
 | Aim and throw | Point and click, or drag and release | Arrows, then Enter |
 | Cancel a throw | Cancel | Esc |
-| Toggle birdsong | Speaker | M |
+| Toggle sound | Speaker | M |
 
 ## Build
 
 With Node.js 24 or newer, run `npm ci` and `npm run check`. This checks types, runs the tests and builds `dist/Pet the Corgi.html`. The root HTML is a template. Only the built file includes the game, art, fonts and sound. To update Biscuit’s portrait after a modeling change, run `npm run portraits` before building.
 
-The original 3D model, coat markings, fur, plants and motion are procedural. The [countryside panorama](assets/meadow.md) uses built-in imagegen. Sound generated the meadow recording, which was amplified and faded at the loop boundary. The single-file build includes Three.js, Fraunces and Nunito with their licenses.
+The original 3D model, coat markings, fur, plants and motion are procedural. The [countryside panorama](assets/meadow.md) uses built-in imagegen. Sound generated the meadow recording, which was amplified and faded at the loop boundary. The short skid sound layers synthesized paw beats and rustling grass. The single-file build includes Three.js, Fraunces and Nunito with their licenses.

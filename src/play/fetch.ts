@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
-import { damp, wrap } from '../math.ts'
+import { clamp, damp, wrap } from '../math.ts'
 import type { Biscuit, Walker } from './biscuit.ts'
+import { Skid } from './skid.ts'
 import { ThrowPath } from './throw-path.ts'
 
 const { smoothstep } = MathUtils
@@ -18,10 +19,17 @@ export class Fetch {
   private dropStart = new Vector3()
   private elapsed = 0
   private pastBall = false
+  skid?: Skid
   private replay = false
+  private attention = 0
   spin = 0
   overview = 0
   anticipation = 0
+  glance = 0
+
+  get expectant() {
+    return smoothstep(this.attention, 0, 1)
+  }
 
   get active() {
     return this.phase !== 'idle' && this.phase !== 'ready'
@@ -61,6 +69,7 @@ export class Fetch {
   private enter(phase: Phase) {
     this.phase = phase
     this.elapsed = 0
+    this.skid = undefined
   }
 
   cancel() {
@@ -106,7 +115,11 @@ export class Fetch {
     } else if (this.phase === 'idle') {
       this.overview = damp(this.overview, 0, 4, dt)
     }
-    this.anticipation = damp(this.anticipation, this.aiming ? 1 : 0, 8, dt)
+    // Watch the bounce, then raise the head and wait for the next throw.
+    const waiting = this.phase === 'ready' && dog.settled && !player.moving && !dog.pet.active && dog.pet.flinch < 0.05
+    this.glance = damp(this.glance, this.phase === 'drop' ? 1 : 0, 8, dt)
+    this.attention = clamp(this.attention + dt * (waiting ? 1.6 : -4))
+    this.anticipation = damp(this.anticipation, this.aiming || waiting ? 1 : 0, 8, dt)
     if (!this.active || this.aiming) return
     if (player.moving && (this.phase === 'offer' || this.phase === 'return')) {
       if (this.phase === 'offer') this.enter('return')
@@ -120,18 +133,22 @@ export class Fetch {
         if (this.phase === 'chase') {
           const travel = this.path.sample(t, this.ball)
           this.spin = -travel * this.path.range * 4
+          if (this.pastBall) {
+            if (this.skid?.done) {
+              this.pastBall = false
+              this.approach(dog)
+              this.enter('recover')
+              dog.arriving = true
+            } else if (!this.skid && Math.hypot(this.goal.x - dog.x, this.goal.z - dog.z) < 0.8) {
+              this.skid = new Skid(dog, this.landing)
+            }
+            break
+          }
           if (t < this.path.duration) break
         }
         if (dog.arriving || dog.speed >= 0.08) break
-        if (this.pastBall) {
-          this.pastBall = false
-          this.approach(dog)
-          this.enter('recover')
-          dog.arriving = true
-        } else {
-          const facing = Math.atan2(this.landing.x - dog.x, this.landing.z - dog.z)
-          if (Math.abs(wrap(facing - dog.yaw)) < 0.1) this.enter('pickup')
-        }
+        const facing = Math.atan2(this.landing.x - dog.x, this.landing.z - dog.z)
+        if (Math.abs(wrap(facing - dog.yaw)) < 0.1) this.enter('pickup')
         break
       }
       case 'pickup':

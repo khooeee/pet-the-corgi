@@ -11,6 +11,8 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   // A walk has four beats, a trot pairs diagonals, and a gallop gathers
   // the hind pair for a push followed by a reach with both forepaws.
   const { trot, sprint } = dog
+  const brace = dog.fetch.skid?.brace ?? 0
+  const bank = Math.abs(dog.fetch.skid?.bank ?? 0)
   const side = s > 0 ? 0.5 - 0.39 * sprint : 0
   const lead = front ? 0.75 - 0.25 * trot : 0
   const phase = (dog.step + side + lead) % 1
@@ -23,11 +25,13 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const time = (stance / 2 - phase + reach) * dog.stride / pace
   const restZ = anchor.z + shin.position.z * hip.scale.z
   // The back paw trails at peak lift and catches up before it touches down.
-  const lift = arc * amount
+  const lift = arc * amount * (1 - brace)
   const trail = front ? 0 : (0.027 - 0.014 * sprint) * arc * forward
   const height = 0.033 + 0.015 * trot + 0.015 * sprint
-  target.set(anchor.x, 0.018 + height * lift, restZ + time * dog.speed - trail)
-  target.applyAxisAngle(up, time * dog.turnSpeed)
+  // Spread the front paws and gather the back pair under the hips during the slide.
+  const extension = MathUtils.lerp(time * dog.speed - trail, front ? 0.105 : 0.077, brace)
+  target.set(anchor.x + s * 0.025 * brace, 0.018 + height * lift, restZ + extension)
+  target.applyAxisAngle(up, time * dog.turnSpeed * (1 - brace) * (1 - 0.48 * bank))
   rig.body.worldToLocal(rig.root.localToWorld(target))
 
   // Let the shoulders glide, but keep the hips under the rump as the back paws swing forward.
@@ -40,7 +44,9 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const span = target.length()
   const tuck = 1 - MathUtils.smoothstep(span, 0.17, front ? 0.25 : 0.27)
   const gather = sprint * MathUtils.smoothstep(0.17 - span, 0, 0.035)
-  const fold = front ? -0.16 - 1.33 * tuck - 0.36 * gather : 0.76 + 1.36 * tuck
+  // Fold a little deeper under load so the haunches stay under the coat.
+  const compress = Math.min(1, brace + bank) * MathUtils.smoothstep(0.17 - span, 0, 0.055)
+  const fold = front ? -0.16 - 1.33 * tuck - 0.36 * (gather + compress) : 0.76 + 1.36 * tuck + 0.44 * compress
   const bend = fold * (1 - (1 - amount) ** 3)
   const y = shin.position.y + foot.position.y * Math.cos(bend)
   const z = hip.scale.z * (shin.position.z + foot.position.y * Math.sin(bend))

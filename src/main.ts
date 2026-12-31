@@ -46,7 +46,7 @@ async function run() {
     ui.update()
     update(player, dog)
     aim.update()
-    pose(rig, dog)
+    pose(rig, dog, camera.position)
     toy.update()
     rig.coat.ruffles.update(dog.time)
     wind(camera, dog.time, rig.root)
