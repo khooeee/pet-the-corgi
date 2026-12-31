@@ -53,15 +53,15 @@ export function makeCoat() {
         }
         comb -= n*dot(n,comb);
         comb /= max(1.,length(comb));
-        world -= n*.0025*press;
+        // Light the resting coat so a pat moves the hairs without changing their color.
+        vec3 offset = -n*.0025*press;
         float tip = 0.;
         #ifdef FUR
           strand = fiber.xy;
           tip = fiber.y;
           // Keep roots planted and let short hairs move less than the fluffy ruff.
           float bend = tip*clamp(fiber.z/.03,.32,1.);
-          world += bend*(.021*comb + n*(.015*lift-.006*press));
-          n = normalize(n+.65*bend*comb);
+          offset += bend*(.021*comb + n*(.015*lift-.006*press));
         #endif
         vec3 c = mix(ginger,saddle,coat.y);
         c = mix(c,vec3(.985,.945,.87),coat.x);
@@ -72,9 +72,8 @@ export function makeCoat() {
         float bounce = .13*max(0.,dot(n,normalize(vec3(-.5,.2,1.))));
         tint = c*coat.w*(sky+bounce+vec3(.52,.39,.21)*sun);
         tint += (rim*.23+tip*.06)*sun*vec3(1.,.79,.5);
-        tint *= 1.-.25*press+.14*lift;
         tint *= mix(.56,1.,smoothstep(.0,.135,world.y));
-        gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
+        gl_Position = projectionMatrix*viewMatrix*vec4(world+offset,1.);
       }
     `,
       fragmentShader: `
