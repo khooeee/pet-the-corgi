@@ -25,6 +25,8 @@ test('skin, fur, and touch geometry have consistent finite coordinates', () => {
       assert.equal(fibers.getY(0), 0)
       assert.equal(fibers.getY(2), 0.5)
       assert.equal(fibers.getY(4), 1)
+      assert.ok(fibers.getZ(0) > 0)
+      assert.equal(fibers.getZ(0), fibers.getZ(5))
       assert.ok(!part.material.depthWrite && part.material.transparent)
       ribbons += fibers.count / 6
     }

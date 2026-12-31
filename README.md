@@ -8,6 +8,8 @@ Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh cor
 
 Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs offline. Sound starts with your first interaction in the meadow.
 
+Tap or stroke Biscuit to ruffle the fur under your hand. When he’s sitting, splooting or rolled over, give him five pats in a row to see his eyes slowly close.
+
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |
 | Walk | Tap the ground | WASD or up and down |

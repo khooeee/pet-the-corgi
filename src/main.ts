@@ -42,7 +42,7 @@ async function run() {
     ui.update()
     update(player, dog)
     pose(rig, dog)
-    if (!dog.pet.active) rig.coat.uniforms.touch.value.set(0, -20, 0)
+    rig.coat.ruffles.update(dog.time)
     wind(camera, dog.time, rig.root)
     renderer.render(scene, camera)
   }

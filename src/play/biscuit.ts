@@ -55,7 +55,12 @@ export class Biscuit {
     this.arriving = true
   }
 
-  stroke(zone: Zone, amount: number, direction = 1) {
+  private get settledDown() {
+    return this.command !== 'stand' && this.settled
+  }
+
+  stroke(zone: Zone, amount: number, direction = 1, gesture: 'pat' | 'drag' = 'pat') {
+    if (gesture === 'pat' && this.settledDown) this.pet.countPat()
     this.pet.stroke(zone, amount, direction)
     this.wait = 15
     this.resting = false
@@ -74,7 +79,7 @@ export class Biscuit {
 
   update(dt: number, player: Walker) {
     this.time += dt
-    this.pet.update(dt)
+    this.pet.update(dt, this.settledDown)
     if (!this.pet.held) this.wait -= dt
     const near = distance(this, player)
     const outOfReach = !this.arriving && (near > 2.1 || near < 0.86)
