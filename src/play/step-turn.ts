@@ -12,9 +12,9 @@ function ramp(t: number, duration: number) {
   return duration * u ** 3 * (1 - 0.5 * u) + Math.max(0, t - duration)
 }
 
-// Work in the pickup frame, with +x on the inside of the turn. First turn
+// Work in the starting frame, with +x on the inside of the turn. First turn
 // over the supporting forepaw, then carry the shoulders around a walking arc.
-export class ReturnTurn {
+export class StepTurn {
   private readonly side
   private readonly start
   private readonly plant
@@ -30,23 +30,28 @@ export class ReturnTurn {
   weight = 0
   lean = 0
 
-  constructor(dog: Biscuit, angle: number, distance: number) {
+  constructor(dog: Biscuit, angle: number, distance = 0) {
     const { x, z, yaw, speed, fetch } = dog
     this.start = { x, z, yaw, speed, sin: Math.sin(yaw), cos: Math.cos(yaw) }
     // On a near reversal either way is short. Turn inwards from the screen edge.
     const bend = Math.abs(angle)
-    this.side = Math.sign(bend > 2.88 && fetch.path.side ? fetch.path.side : angle)
-    this.plant = 0.209 + this.side * 0.024 // forepaw reach and stagger at the scoop
+    this.side = Math.sign(!fetch.aiming && bend > 2.88 && fetch.path.side ? fetch.path.side : angle)
+    this.plant = 0.209 + this.side * 0.024 // forepaw reach and stagger
     this.handoff = Math.min(0.52, bend * 0.41)
     const room = smoothstep(distance, 0.4, 2.6)
-    this.radius = 0.14 + room * (0.06 + 0.06 * clamp(speed / 0.3)) + 0.055 * (1 - smoothstep(bend, 1, 3))
-    this.arcCentre(this.handoff)
-    const dx = distance * Math.sin(angle) * this.side - this.centre.x
-    const dz = distance * Math.cos(angle) - this.centre.z - speed * plantTime / 2
-    // Leave the arc tangent to the trip home, not parallel to the outbound run.
-    const bearing = Math.atan2(dx, dz)
-    const sweep = (bearing < 0 && dz < 0 ? bearing + 2 * Math.PI : bearing) +
-      Math.asin(clamp(this.radius / Math.hypot(dx, dz)))
+    this.radius = fetch.aiming ? inside :
+      0.14 + room * (0.06 + 0.06 * clamp(speed / 0.3)) + 0.055 * (1 - smoothstep(bend, 1, 3))
+    // Change sides through a fixed angle while watching the hand. After a
+    // pickup, leave the arc tangent to the trip home instead.
+    let sweep = bend
+    if (!fetch.aiming) {
+      this.arcCentre(this.handoff)
+      const dx = distance * Math.sin(angle) * this.side - this.centre.x
+      const dz = distance * Math.cos(angle) - this.centre.z - speed * plantTime / 2
+      const bearing = Math.atan2(dx, dz)
+      sweep = (bearing < 0 && dz < 0 ? bearing + 2 * Math.PI : bearing) +
+        Math.asin(clamp(this.radius / Math.hypot(dx, dz)))
+    }
     this.rate = Math.min(2.26 + 0.22 * room, sweep / 0.43)
     this.duration = sweep / this.rate + (liftTime + pushTime) / 2
     this.pace = Math.min(fetch.pace || dog.walkSpeed, 0.53 + room * 0.52)
@@ -87,7 +92,8 @@ export class ReturnTurn {
     const z = start.z + start.cos * current.z - start.sin * side * current.x
     const step = Math.hypot(x - dog.x, z - dog.z)
     if (dt > 0) {
-      dog.speed = step / dt
+      // Keep the incoming paw motion signed until the backing step stops.
+      dog.speed = this.start.speed < 0 && time < plantTime ? this.start.speed * (1 - time / plantTime) : step / dt
       dog.turnSpeed = wrap(yaw - dog.yaw) / dt
     }
     dog.x = x
@@ -96,7 +102,7 @@ export class ReturnTurn {
     this.weight = smoothstep(time, 0, plantTime) * smoothstep(this.duration - time, 0, 0.24)
     this.lean = side * this.weight * (1 - 0.65 * smoothstep(time, 0.24, 0.55))
     const lead = side * 0.48 * smoothstep(time, 0.025, 0.34) * smoothstep(this.duration - time, 0.05, 0.65)
-    dog.look = damp(dog.look, lead, 13, dt)
+    if (!dog.fetch.aiming) dog.look = damp(dog.look, lead, 13, dt)
     return step
   }
 

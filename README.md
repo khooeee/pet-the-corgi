@@ -14,7 +14,7 @@ When Biscuit looks at you, watch for his ears to perk up just before he tilts hi
 
 Choose **Fetch** and point at the grass. The dots show the throw and bounces, and the ring marks where the ball will stop. Click to throw, or drag and release on a touchscreen. Choose **Cancel** or press **Esc** to put the ball away.
 
-While aiming, use **WASD** to walk, or drag with the mouse or two fingers. Drag sideways to turn and up or down to walk. Biscuit waits where he is and watches the ring. Once you throw, the view stays still unless you move it.
+While aiming, use **WASD** to walk, or drag with the mouse or two fingers. Drag sideways to turn and up or down to walk. Biscuit stands side-on and turns his head to watch the ball in your hand. He steps forward or backs up as you move. Walk past him quickly and he may lose sight of the ball for a moment before he plants a front paw and turns to follow you. Once you throw, the view stays still unless you move it.
 
 Biscuit walks to short throws, trots a little farther and sprints after long ones. He slows down and bends his front legs to scoop up the ball. Sometimes he curves in a little too late or overcorrects and misses on the other side. He braces on his front paws, skids sideways and takes a few steps back toward the ball as he regains his footing. Once he has the ball, he plants one front paw and steps around it to head back to you. After dropping it, he looks up at you for another throw. Tap the ball to aim again, or choose **Stop** during a chase to bring him back.
 

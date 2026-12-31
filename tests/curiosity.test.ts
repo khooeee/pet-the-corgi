@@ -81,15 +81,16 @@ test('waiting with the ball encourages a tilt, but throwing takes priority', (t)
   t.mock.method(Math, 'random', () => 0.6)
   const times = []
   for (const aiming of [false, true]) {
-    const { dog, player, tick } = visit(60)
+    const { dog, player, tick, rig } = visit(60)
     for (let i = 0; i < 255; i++) tick()
     if (aiming) dog.aimFetch(player)
     for (let i = 0; i < 360 && dog.curiosity.tilt < 0.3; i++) tick()
     assert.ok(dog.curiosity.tilt > 0.29)
     times.push(dog.time)
     if (aiming) {
-      const goal = Math.atan2(dog.fetch.landing.x - dog.x, dog.fetch.landing.z - dog.z)
-      assert.ok(Math.abs(goal - dog.yaw - dog.look) < 0.05)
+      const head = rig.face.node
+      const held = dog.fetch.path.start.clone().sub(head.getWorldPosition(new Vector3()))
+      assert.ok(head.getWorldDirection(new Vector3()).angleTo(held) < 0.04)
       dog.throwBall()
     } else dog.stroke('ear', 0.4)
     tick()

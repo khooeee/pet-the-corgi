@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector2, Vector3 } from 'three'
+import { pose } from '../src/dog/animate.ts'
+import { model } from '../src/dog/model.ts'
 import { wrap } from '../src/math.ts'
 import { aimGesture } from '../src/play/aim-gesture.ts'
 import { Biscuit, distance } from '../src/play/biscuit.ts'
@@ -52,20 +54,26 @@ test('the marker follows the cursor on the grass and stays in view at both range
   }
 })
 
-test('Biscuit watches the target without chasing it until release and a cancelled throw stays cancelled', () => {
-  const { game, player, dog, camera, advance } = setup()
-  const start = { x: dog.x, z: dog.z }
-  for (const x of [0.6, -0.6]) {
-    game.path.aim(camera, new Vector2(x, 0.35), player)
-    advance(120)
-    const target = Math.atan2(game.landing.x - dog.x, game.landing.z - dog.z)
-    assert.ok(game.aiming && game.anticipation > 0.99)
-    assert.ok(Math.abs(wrap(target - dog.yaw - dog.look)) < 0.04)
-    assert.ok(distance(dog, start) < 0.01)
+test('Biscuit stands side-on watching the held ball, not the cursor, until release or cancellation', () => {
+  const rig = model(), head = rig.face.node
+  for (const [width, yaw] of [[320, 1.7], [1280, 0], [844, -2.9]]) {
+    const { game, player, dog, camera, advance } = setup(width, 740, yaw)
+    const start = { x: dog.x, z: dog.z }
+    for (const x of [0.6, -0.6]) {
+      game.path.aim(camera, new Vector2(x, 0.35), player)
+      advance(120)
+      pose(rig, dog, camera.position)
+      const toBall = game.path.start.clone().sub(head.getWorldPosition(new Vector3()))
+      assert.ok(game.aiming && game.anticipation > 0.99)
+      assert.ok(Math.abs(Math.cos(dog.yaw + yaw)) < 0.2)
+      assert.ok(head.getWorldDirection(new Vector3()).angleTo(toBall) < 0.045)
+      assert.ok(Math.abs(rig.tail.localToWorld(new Vector3(0, 0, -0.1)).project(camera).x) < 1)
+      assert.ok(distance(dog, start) < 0.01)
+    }
+    game.cancelAim()
+    dog.throwBall()
+    assert.equal(game.phase, 'idle')
   }
-  game.cancelAim()
-  dog.throwBall()
-  assert.equal(game.phase, 'idle')
 })
 
 test('a throw follows the preview through both bounces, then stops at the marker', () => {
@@ -86,7 +94,7 @@ test('a throw follows the preview through both bounces, then stops at the marker
   assert.ok(game.ball.equals(marker))
 })
 
-test('walking and turning carry the throw while Biscuit holds his ground and watches the new target', () => {
+test('walking and turning carry the throw while Biscuit catches up with the player', () => {
   const { game, player, dog, camera, advance } = setup()
   const start = { x: dog.x, z: dog.z }
   game.path.aim(camera, new Vector2(0.26, 0.32), player)
@@ -101,11 +109,12 @@ test('walking and turning carry the throw while Biscuit holds his ground and wat
   player.stop()
   player.look(1.1, 0)
   advance(150)
-  assert.ok(player.x < -2 && distance(start, dog) < 1e-6)
+  assert.ok(player.x < -2 && distance(start, dog) > 1)
+  advance(360)
+  assert.ok(distance(player, dog) < 1.6 && dog.pawSpeed < 0.01)
   assert.ok(hand.distanceTo(game.path.start.clone().project(camera)) < 1e-6)
   assert.ok(ring.distanceTo(game.landing.clone().project(camera)) < 1e-6)
-  const target = Math.atan2(game.landing.x - dog.x, game.landing.z - dog.z)
-  assert.ok(Math.abs(wrap(target - dog.yaw - dog.look)) < 0.04)
+  assert.ok(Math.abs(Math.abs(wrap(dog.yaw + player.yaw)) - Math.PI / 2) < 0.2)
   const release = game.path.start.clone()
   dog.throwBall()
   assert.ok(game.ball.equals(release))

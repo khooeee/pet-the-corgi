@@ -2,7 +2,8 @@ import { MathUtils, Vector3 } from 'three'
 import { clamp, damp, wrap } from '../math.ts'
 import type { Biscuit, Walker } from './biscuit.ts'
 import { Overrun } from './overrun.ts'
-import { ReturnTurn } from './return-turn.ts'
+import { StepTurn } from './step-turn.ts'
+import { WatchThrow } from './watch-throw.ts'
 import type { Skid } from './skid.ts'
 import { ThrowPath } from './throw-path.ts'
 
@@ -28,7 +29,8 @@ export class Fetch {
   private deliveries = 0
   private lastDrop = -Infinity
   skid?: Skid
-  turnHome?: ReturnTurn
+  turnHome?: StepTurn
+  watch?: WatchThrow
   private replay = false
   private attention = 0
   private reach = 0
@@ -37,6 +39,10 @@ export class Fetch {
   overview = 0
   anticipation = 0
   glance = 0
+
+  get stepTurn() {
+    return this.turnHome ?? this.watch?.turn
+  }
 
   get expectant() {
     return smoothstep(this.attention, 0, 1)
@@ -94,6 +100,7 @@ export class Fetch {
     this.elapsed = 0
     this.skid = undefined
     this.turnHome = undefined
+    this.watch = undefined
     this.overrun = undefined
     this.braking = 0
   }
@@ -106,6 +113,7 @@ export class Fetch {
     this.replay = this.phase === 'ready'
     this.path.prepare(player)
     this.enter('aim')
+    this.watch = new WatchThrow()
   }
 
   cancelAim() {
@@ -212,7 +220,7 @@ export class Fetch {
           const dx = home.x - dog.x, dz = home.z - dog.z
           const angle = wrap(Math.atan2(dx, dz) - dog.yaw)
           const distance = Math.hypot(dx, dz)
-          if (distance > 0.4 && Math.abs(angle) > 0.45) this.turnHome = new ReturnTurn(dog, angle, distance)
+          if (distance > 0.4 && Math.abs(angle) > 0.45) this.turnHome = new StepTurn(dog, angle, distance)
         }
         break
       case 'return':
