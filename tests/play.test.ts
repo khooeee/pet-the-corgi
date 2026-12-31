@@ -21,7 +21,7 @@ test('Biscuit can come around the player, including from directly behind', () =>
     const { player, dog, advance } = visit()
     player.yaw = yaw
     dog.call()
-    for (let frame = 0; frame < 270; frame++) {
+    for (let frame = 0; frame < 330; frame++) {
       advance(1)
       assert.ok(distance(dog, player) >= 0.729)
     }
@@ -144,14 +144,15 @@ test('Biscuit finishes approaching before sitting and stands to follow a walk', 
   assert.ok(distance(dog, player) < 2.1)
 })
 
-test('switching tricks passes through standing, even after an interrupted roll', () => {
+test('sitting stays separate from both ground poses, even after an interrupted roll', () => {
   const { dog, advance } = visit()
   advance(180)
   for (const action of ['sit', 'roll', 'sploot', 'sit', 'sploot', 'roll', 'sit'] as const) {
     dog.call(action)
     for (let frame = 0; frame < 120; frame++) {
       advance(1)
-      assert.ok([dog.sit, dog.roll, dog.sploot].filter(Boolean).length <= 1)
+      assert.ok(!dog.sit || (!dog.sploot && !dog.roll))
+      assert.ok(dog.roll + dog.sploot <= 1)
     }
     assert.equal(dog[action], 1)
   }
@@ -179,24 +180,25 @@ test('a long walk stays within the meadow and a call still works at the edge', (
   assert.ok(!player.moving)
 })
 
-test('Biscuit eases into a slower trot and keeps step with the distance traveled', () => {
+test('Biscuit takes about two seconds to walk up and keeps step with the distance traveled', () => {
   for (const fps of [20, 60, 120]) {
     const player = new Walk(),
       dog = new Biscuit()
+    dog.x = 0.15 // straight approach, no turning steps
     let meters = 0,
       peak = 0,
       elapsed = 0
-    while (dog.arriving && elapsed < 2) {
+    while (dog.arriving && elapsed < 3) {
       const previous = { x: dog.x, z: dog.z }
       dog.update(1 / fps, player)
       meters += distance(previous, dog)
+      if (dog.arriving) assert.ok(Math.abs(dog.step - meters / dog.stride) < 1e-6)
       peak = Math.max(peak, dog.speed)
       elapsed += 1 / fps
     }
-    assert.ok(elapsed > 1.1 && elapsed < 1.35)
-    assert.ok(peak > 1.9 && peak <= 2)
+    assert.ok(!dog.arriving && elapsed > 1.8 && elapsed < 2.15)
+    assert.ok(peak > 1 && peak <= 1.05)
     assert.ok(dog.speed < 0.5)
-    assert.ok(Math.abs(dog.step - meters * 13.8) < 1e-6)
   }
 })
 

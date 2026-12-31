@@ -15,21 +15,24 @@ export function pointer(
     start: () => void
     heart: (x: number, y: number) => void
     call: () => void
+    fetchBall: () => void
     hint: (label: string) => void
   },
+  ball: Object3D,
 ) {
   const ray = new Raycaster()
   const ndc = new Vector2(),
     local = new Vector3(),
     sweep = new Vector3()
-  type Hit = { point: Vector3; node: Object3D; zone: Zone }
+  type Hit = { point: Vector3; node: Object3D; zone: Zone | 'eye' | 'snout' }
   let drag: { id: number; x: number; y: number; travel: number; petting?: boolean; far?: boolean } | undefined
   let lastHeart = -1
+  const onBall = () => ball.visible && ray.intersectObject(ball).length > 0
   const pick = (x: number, y: number): Hit | undefined => {
     ray.setFromCamera(ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
     const hit = ray.intersectObject(rig.root, true)[0]
     if (!hit) return
-    let zone: Zone = hit.object.userData.zone ?? 'head'
+    let zone: Hit['zone'] = hit.object.userData.zone ?? 'head'
     if (zone === 'back') {
       rig.body.worldToLocal(local.copy(hit.point))
       if (local.z < -0.205) zone = 'rump'
@@ -40,6 +43,13 @@ export function pointer(
   const pet = (hit: Hit, x: number, y: number, gesture: 'pat' | 'drag', dx = 0, dy = 0) => {
     const { point, zone } = hit
     const cheek = rig.face.node.worldToLocal(local.copy(point)).x
+    if (zone === 'eye' || zone === 'snout') {
+      dog.pullAway(zone, cheek)
+      ui.hint(zone === 'eye' ? 'Mind his eyes' : 'Skip the snout')
+      // A retreat can move a cheek under the pointer. Wait for a new stroke.
+      drag = undefined
+      return
+    }
     const amount = gesture === 'pat' ? 0.22 : Math.min(0.22, Math.hypot(dx, dy) * 0.003)
     dog.stroke(zone, amount, -clamp(cheek / 0.09, -1, 1), gesture)
     dog.pet.held = true
@@ -65,9 +75,13 @@ export function pointer(
     player.stop()
     const { clientX: x, clientY: y } = e
     const hit = pick(x, y)
+    if (onBall()) {
+      if (dog.fetch.phase === 'ready') ui.fetchBall()
+      return
+    }
     drag = { id: e.pointerId, x, y, travel: 0 }
     if (hit) {
-      if (distance(player, dog) > 1.94) {
+      if (distance(player, dog) > 1.94 && hit.zone !== 'eye' && hit.zone !== 'snout') {
         drag.far = true
         rig.coat.ruffles.touch(hit.node, hit.point, dog.time)
       } else {
@@ -79,7 +93,7 @@ export function pointer(
   canvas.addEventListener('pointermove', (e) => {
     const { clientX: x, clientY: y } = e
     if (!drag) {
-      canvas.style.cursor = pick(x, y) ? 'pointer' : 'grab'
+      canvas.style.cursor = pick(x, y) || (dog.fetch.phase === 'ready' && onBall()) ? 'pointer' : 'grab'
       return
     }
     if (drag.id !== e.pointerId) return

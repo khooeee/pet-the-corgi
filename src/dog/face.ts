@@ -56,7 +56,9 @@ const nose = surface(
   48,
 )
 
-export function face(parent: Group, coat: Coat) {
+export function face(head: Group, coat: Coat) {
+  const parent = new Group()
+  head.add(parent)
   pelt(
     parent,
     coat,
@@ -98,7 +100,7 @@ export function face(parent: Group, coat: Coat) {
   oval(lower, '#2d2122', 0, -0.095, 0.17, 0.032, 0.006, 0.025)
   oval(lower, '#6c4140', 0, -0.088, 0.18, 0.023, 0.004, 0.019)
   for (let i = -2; i <= 2; i++) {
-    oval(lower, '#c4b8ab', i * 0.0065, -0.093, 0.195 - 0.0009 * i * i, 0.0037, 0.0026, 0.0019)
+    oval(lower, '#c4b8ab', i * 0.0065, -0.095, 0.188 - 0.0009 * i * i, 0.0037, 0.0026, 0.0019)
   }
   for (const s of [-1, 1]) {
     oval(parent, '#0e0c10', s * 0.016, -0.034, 0.221, 0.0069, 0.0045, 0.002, -1).rotation.z = s * 0.38
@@ -142,5 +144,7 @@ export function face(parent: Group, coat: Coat) {
       )
     }
   }
-  return { jaw, eyes: eyes(parent), ...smile(parent) }
+  const mouth = smile(parent)
+  parent.traverse((part) => (part.userData.zone = 'snout'))
+  return { jaw, eyes: eyes(head), ...mouth }
 }

@@ -2,13 +2,15 @@
 
 <img src="assets/biscuit.png" width="140" alt="Biscuit">
 
-Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh corgi. Walk through the meadow or ask Biscuit to sit for ear scratches or roll over for a belly rub.
+Spend a quiet afternoon with Biscuit, a fluffy fawn-and-white Pembroke Welsh corgi. Walk through the meadow, play fetch or ask Biscuit to roll over for a belly rub.
 
 ## Play
 
 Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs offline. Sound starts with your first interaction in the meadow.
 
-Tap or stroke Biscuit to ruffle the fur under your hand. When he’s sitting, splooting or rolled over, give him five pats in a row to see his eyes slowly close.
+Tap or stroke Biscuit to ruffle his fur. He likes forehead pats and cheek scratches, and pulls away if you touch his eyes or snout. He stays alert while standing or sitting. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
+
+Choose **Fetch** to throw the ball. Biscuit will chase it and bring it back. Tap the returned ball to throw again, or choose **Stop** during a round to call him back.
 
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |
@@ -19,6 +21,7 @@ Tap or stroke Biscuit to ruffle the fur under your hand. When he’s sitting, sp
 | Ask Biscuit to sit or stand | Sit down or Stand up | Space |
 | Invite a belly rub | Roll over | R |
 | Stretch both back legs out or get up | Sploot or Get up | X |
+| Throw the ball or stop a round | Fetch or Stop | F |
 | Toggle birdsong | Speaker | M |
 
 ## Build

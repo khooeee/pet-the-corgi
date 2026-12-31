@@ -73,6 +73,17 @@ export function controls(dog: Biscuit, player: Walk) {
     if (dog.command === 'sploot') command('stand', 'Up you get, Biscuit!')
     else command('sploot', 'Sploot, Biscuit!')
   }
+  function fetchBall() {
+    if (dog.fetch.active) {
+      call()
+      return
+    }
+    start()
+    player.stop()
+    player.pitch = -0.142
+    dog.throwBall(player)
+    hint('Fetch, Biscuit!')
+  }
   function sound() {
     muted = !audio.paused
     started = true
@@ -102,6 +113,7 @@ export function controls(dog: Biscuit, player: Walk) {
   button('sit').onclick = sit
   button('roll').onclick = roll
   button('sploot').onclick = sploot
+  button('fetch').onclick = fetchBall
   button('full').hidden = !document.fullscreenEnabled
   button('full').onclick = async () => {
     try {
@@ -127,6 +139,7 @@ export function controls(dog: Biscuit, player: Walk) {
       KeyC: call,
       KeyR: roll,
       KeyX: sploot,
+      KeyF: fetchBall,
       KeyP: pet,
     }
     if (e.code in actions) {
@@ -145,8 +158,10 @@ export function controls(dog: Biscuit, player: Walk) {
     const b = button(id)
     if (b.getAttribute('aria-pressed') === String(on)) return
     b.setAttribute('aria-pressed', String(on))
+    if (id === 'fetch') b.title = on ? 'Stop fetch (F)' : 'Play fetch (F)'
     b.querySelector('span')!.textContent = text
   }
+  let phase = dog.fetch.phase
   function update() {
     const seated = dog.command === 'sit'
     const rolling = dog.command === 'roll'
@@ -154,11 +169,20 @@ export function controls(dog: Biscuit, player: Walk) {
     toggle('sit', seated, seated ? 'Stand up' : 'Sit down')
     toggle('roll', rolling, rolling ? 'Get up' : 'Roll over')
     toggle('sploot', stretched, stretched ? 'Get up' : 'Sploot')
+    toggle('fetch', dog.fetch.active, dog.fetch.active ? 'Stop' : 'Fetch')
+    if (phase !== dog.fetch.phase) {
+      phase = dog.fetch.phase
+      if (phase === 'return') hint('Bring it back!')
+      if (phase === 'ready') {
+        hint('Tap the ball to throw again')
+        arrived = true
+      }
+    }
     if (!arrived && dog.settled) {
       arrived = true
       if (met) hint(rolling ? 'Try a belly rub' : stretched ? 'Try a back scratch' : 'Drag to pet Biscuit')
     }
     if (met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
   }
-  return { start, heart, hint, call, paused, update }
+  return { start, heart, hint, call, fetchBall, paused, update }
 }

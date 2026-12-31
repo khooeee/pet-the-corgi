@@ -1,8 +1,9 @@
 import type { Zone } from '../dog/pelt.ts'
 import { clamp, damp } from '../math.ts'
 
-const patsToClose = 5
+const patsToClose = 12
 const patWindow = 2.5
+const closeSeconds = 4
 
 export class Petting {
   private zone: Zone = 'head'
@@ -13,6 +14,12 @@ export class Petting {
   private pats = 0
   private patTimeLeft = 0
   private lids = 0
+  private guardTime = 0
+  private side = 0
+  private protectEye = false
+  flinch = 0
+  turn = 0
+  squint = 0
   held = false
   joy = 0
   tilt = 0
@@ -35,7 +42,15 @@ export class Petting {
 
   countPat() {
     this.pats = Math.min(this.pats + 1, patsToClose)
-    this.patTimeLeft = patWindow
+    this.patTimeLeft = this.pats === patsToClose ? closeSeconds + 1 : patWindow
+  }
+
+  pullAway(spot: 'eye' | 'snout', x: number) {
+    this.release()
+    this.excitement = 0
+    this.guardTime = 0.42
+    this.side = x < -0.005 ? 1 : -1
+    this.protectEye = spot === 'eye'
   }
 
   stroke(zone: Zone, amount: number, direction: number) {
@@ -53,15 +68,21 @@ export class Petting {
   }
 
   update(dt: number, settledDown: boolean) {
+    this.guardTime = Math.max(0, this.guardTime - dt)
+    const guarding = this.guardTime > 0
+    this.flinch = damp(this.flinch, guarding ? 1 : 0, guarding ? 12 : 5, dt)
+    this.turn = damp(this.turn, guarding ? this.side : 0, guarding ? 8 : 5, dt)
+    this.squint = damp(this.squint, this.protectEye && this.guardTime > 0.25 ? 0.8 : 0, 18, dt)
+
     // A held press can sustain closed eyes, but only separate pats count.
     if (!this.held || this.pats < patsToClose) this.patTimeLeft = Math.max(0, this.patTimeLeft - dt)
     if (!settledDown || !this.patTimeLeft) this.pats = 0
-    const openingRate = settledDown ? 0.85 : 3
-    this.lids = clamp(this.lids + dt * (this.pats >= patsToClose ? 0.55 : -openingRate))
+    const openingRate = settledDown && !guarding ? 0.85 : 3
+    this.lids = clamp(this.lids + dt * (this.pats >= patsToClose ? 1 / closeSeconds : -openingRate))
 
     // A tap lasts long enough to settle in. More strokes extend the same response.
     if (!this.held) this.touchTimeLeft = Math.max(0, this.touchTimeLeft - dt)
-    this.progress = clamp(this.progress + dt * (this.active ? 1.55 : -0.85))
+    this.progress = clamp(this.progress + dt * (guarding ? -3 : this.active ? 1.55 : -0.85))
     this.excitement = Math.max(0, this.excitement - dt * 0.17)
     this.joy = damp(this.joy, this.excitement, 3, dt)
 
