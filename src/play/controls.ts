@@ -1,7 +1,8 @@
 import { type Biscuit, distance } from './biscuit.ts'
 import type { Walk } from './walk.ts'
+import type { throwGuide } from './throw-guide.ts'
 
-export function controls(dog: Biscuit, player: Walk) {
+export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof throwGuide>) {
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const guide = document.querySelector<HTMLDialogElement>('#guide')!
   const audio = document.querySelector<HTMLAudioElement>('#ambience')!
@@ -78,6 +79,11 @@ export function controls(dog: Biscuit, player: Walk) {
     else command('sploot', 'Sploot, Biscuit!')
   }
   function fetchBall() {
+    if (dog.fetch.aiming) {
+      dog.fetch.cancelAim()
+      hint('Throw cancelled')
+      return
+    }
     if (dog.fetch.active) {
       call()
       return
@@ -85,7 +91,11 @@ export function controls(dog: Biscuit, player: Walk) {
     start()
     player.stop()
     player.pitch = -0.142
-    dog.throwBall(player)
+    dog.aimFetch(player)
+    hint(matchMedia('(pointer:coarse)').matches ? 'Drag to aim · Release to throw' : 'Click to throw · Esc to cancel')
+  }
+  function throwBall() {
+    dog.throwBall()
     hint('Fetch, Biscuit!')
   }
   function sound() {
@@ -118,7 +128,6 @@ export function controls(dog: Biscuit, player: Walk) {
     guide.showModal()
   }
   button('sound').onclick = sound
-  button('call').onclick = call
   button('sit').onclick = sit
   button('roll').onclick = roll
   button('sploot').onclick = sploot
@@ -141,11 +150,25 @@ export function controls(dog: Biscuit, player: Walk) {
   window.addEventListener('keyup', (e) => player.keys.delete(e.code))
   window.addEventListener('keydown', (e) => {
     if (paused() || e.metaKey || e.ctrlKey || e.altKey) return
+    if (dog.fetch.aiming) {
+      if (e.code === 'Escape' || e.code === 'Enter') {
+        e.preventDefault()
+        if (!e.repeat) e.code === 'Escape' ? fetchBall() : throwBall()
+        return
+      }
+      if (e.code.startsWith('Arrow')) {
+        e.preventDefault()
+        const dx = Number(e.code === 'ArrowRight') - Number(e.code === 'ArrowLeft')
+        const dy = Number(e.code === 'ArrowDown') - Number(e.code === 'ArrowUp')
+        aim.nudge(dx * 16, dy * 12)
+        return
+      }
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyP'].includes(e.code)) return
+    }
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     const actions: Record<string, () => void> = {
       Space: sit,
       KeyM: sound,
-      KeyC: call,
       KeyR: roll,
       KeyX: sploot,
       KeyF: fetchBall,
@@ -165,10 +188,14 @@ export function controls(dog: Biscuit, player: Walk) {
 
   function toggle(id: string, on: boolean, text: string) {
     const b = button(id)
-    if (b.getAttribute('aria-pressed') === String(on)) return
+    const span = b.querySelector('span')!
+    if (span.textContent === text && b.getAttribute('aria-pressed') === String(on)) return
     b.setAttribute('aria-pressed', String(on))
-    if (id === 'fetch') b.title = on ? 'Stop fetch (F)' : 'Play fetch (F)'
-    b.querySelector('span')!.textContent = text
+    if (id === 'fetch') {
+      document.body.classList.toggle('aiming', dog.fetch.aiming)
+      b.title = dog.fetch.aiming ? 'Cancel throw (Esc)' : on ? 'Stop fetch (F)' : 'Play fetch (F)'
+    }
+    span.textContent = text
   }
   let phase = dog.fetch.phase
   function update() {
@@ -178,12 +205,12 @@ export function controls(dog: Biscuit, player: Walk) {
     toggle('sit', seated, seated ? 'Stand up' : 'Sit down')
     toggle('roll', rolling, rolling ? 'Get up' : 'Roll over')
     toggle('sploot', stretched, stretched ? 'Get up' : 'Sploot')
-    toggle('fetch', dog.fetch.active, dog.fetch.active ? 'Stop' : 'Fetch')
+    toggle('fetch', dog.fetch.active, dog.fetch.aiming ? 'Cancel' : dog.fetch.active ? 'Stop' : 'Fetch')
     if (phase !== dog.fetch.phase) {
       phase = dog.fetch.phase
       if (phase === 'return') hint('Bring it back!')
       if (phase === 'ready') {
-        hint('Tap the ball to throw again')
+        hint('Tap the ball to aim again')
         arrived = true
       }
     }
@@ -191,7 +218,7 @@ export function controls(dog: Biscuit, player: Walk) {
       arrived = true
       if (met) hint(rolling ? 'Try a belly rub' : stretched ? 'Try a back scratch' : 'Drag to pet Biscuit')
     }
-    if (met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
+    if (!dog.fetch.aiming && met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
   }
-  return { start, heart, hint, call, fetchBall, growl, paused, update }
+  return { start, heart, hint, call, fetchBall, throwBall, aim, growl, paused, update }
 }

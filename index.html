@@ -12,6 +12,14 @@
 <body>
   <canvas aria-label="Corgi meadow. Drag to pet Biscuit, drag the grass to look around, or tap the ground to walk."></canvas>
   <div class="shade"></div>
+  <svg id="aim" aria-hidden="true">
+    <path/>
+    <g>
+      <ellipse rx="24" ry="12" fill="#ffcb7340" stroke="none"/>
+      <ellipse rx="17" ry="8.5" fill="#ffe8a952" stroke-width="2.5"/>
+      <ellipse rx="4.5" ry="2.5" fill="currentColor" stroke="none"/>
+    </g>
+  </svg>
   <header>
     <h1><svg viewBox="0 0 32 32" class="paw"><ellipse cx="5" cy="13" rx="3.4" ry="4.8" transform="rotate(-25 5 13)"/><ellipse cx="12" cy="7" rx="3.6" ry="5.1" transform="rotate(-10 12 7)"/><ellipse cx="21" cy="7" rx="3.6" ry="5.1" transform="rotate(12 21 7)"/><ellipse cx="28" cy="14" rx="3.2" ry="4.7" transform="rotate(25 28 14)"/><path d="M16 13C11 13 3 22 5 27S14 28 16 28 26 32 28 26 21 13 16 13"/></svg>Pet the Corgi</h1>
     <div id="tools">
@@ -23,7 +31,6 @@
   <footer>
     <div id="tip" aria-live="polite"><svg viewBox="0 0 24 24"><use href="#hand"/></svg><span>Drag to pet Biscuit</span></div>
     <nav aria-label="Meadow controls">
-      <button id="call" title="Call over (C)"><svg viewBox="0 0 24 24"><use href="#whistle"/></svg><span>Call Biscuit</span></button>
       <button id="sit" title="Ask Biscuit to sit or stand (Space)"><svg viewBox="0 0 24 24"><use href="#grass"/></svg><span>Sit down</span></button>
       <button id="roll" title="Roll over (R)"><svg viewBox="0 0 24 24"><use href="#flip"/></svg><span>Roll over</span></button>
       <button id="sploot" title="Ask Biscuit to sploot or get up (X)" aria-keyshortcuts="X"><svg viewBox="0 0 24 24"><use href="#stretch"/></svg><span>Sploot</span></button>
@@ -35,9 +42,9 @@
     <h2 id="guide-title">How to play</h2>
     <p><svg viewBox="0 0 24 24"><use href="#hand"/></svg><span>Pet Biscuit’s forehead, cheeks, ears, back or rump. He’ll pull away if you touch his eyes or snout.</span></p>
     <p><svg viewBox="0 0 24 24"><use href="#stretch"/></svg><span>Try <strong>Sit down</strong> for ear scratches or <strong>Roll over</strong> for a belly rub. Give Biscuit twelve pats during a roll or sploot to see his eyes drift shut.</span></p>
-    <p><svg viewBox="0 0 24 24"><use href="#ball"/></svg><span>Choose <strong>Fetch</strong> to throw the ball. Tap it when Biscuit brings it back to play again.</span></p>
-    <p><svg viewBox="0 0 24 24"><use href="#whistle"/></svg><span>Tap the ground to walk. Drag the scenery to look around. Use <strong>Call Biscuit</strong> to bring Biscuit back into view.</span></p>
-    <small>WASD to walk · ← → to turn · C to call<br>Space to sit · R to roll · X to sploot<br>F to fetch · P to pet · M for sound</small>
+    <p><svg viewBox="0 0 24 24"><use href="#ball"/></svg><span>Choose <strong>Fetch</strong>. Point at the grass and click to throw, or drag and release on touchscreens. Aim farther for a sprint. Tap the returned ball to play again.</span></p>
+    <p><svg viewBox="0 0 24 24"><use href="#grass"/></svg><span>Tap the ground to walk. Drag the scenery to look around. Tap Biscuit in the distance to bring him closer.</span></p>
+    <small>WASD to walk · ← → to turn · P to pet<br>Space to sit · R to roll · X to sploot · M for sound<br>F to fetch · Arrows to aim · Enter to throw · Esc to cancel</small>
   </dialog>
   <div id="splash" role="status"><img src="@biscuit" alt=""><strong>Pet the Corgi</strong><span>Finding Biscuit…</span></div>
   <audio id="ambience" src="@mp3" preload="none" loop></audio>
@@ -50,7 +57,6 @@
       <g id="loud"><path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15 9q3 3 0 6m3-9q6 6 0 12"/></g>
       <g id="expand"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></g>
       <g id="shrink"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></g>
-      <g id="whistle"><path d="M11 2.5v2M6 4 7.3 6M16 4l-1.3 2M8.5 9h4v2H15V9h7v5l-7.7 2a6 6 0 1 1-5.8-7Z"/><circle cx="8.5" cy="15" r="2.3"/></g>
       <g id="grass"><path d="M3 21h18M8 21q0-6-5-9 7 1 9 9m1-3q1-7 8-9-4 4-4 12"/><circle cx="10" cy="6.5" r="3"/></g>
       <g id="flip"><path d="M4 12a8 8 0 1 1 3 6.2M4 6v6h6"/></g>
       <g id="stretch"><path d="M4 14Q3 5 4 4q2 0 5 4a12 12 0 0 1 6 0q3-4 5-4 1 1 0 10M8 13h.1m7.8 0h.1m-5 2h2M8 18h8"/><rect x="1" y="15" width="7" height="5" rx="2.5"/><rect x="16" y="15" width="7" height="5" rx="2.5"/></g>

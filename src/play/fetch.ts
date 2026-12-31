@@ -1,28 +1,47 @@
 import { MathUtils, Vector3 } from 'three'
-import { damp } from '../math.ts'
+import { damp, wrap } from '../math.ts'
 import type { Biscuit, Walker } from './biscuit.ts'
+import { ThrowPath } from './throw-path.ts'
 
 const { smoothstep } = MathUtils
-type Phase = 'idle' | 'chase' | 'pickup' | 'return' | 'offer' | 'drop' | 'ready'
+const walkLimit = 3.2
+const sprintRange = 5.2
+type Phase = 'idle' | 'aim' | 'chase' | 'recover' | 'pickup' | 'return' | 'offer' | 'drop' | 'ready'
 
 export class Fetch {
   phase: Phase = 'idle'
-  readonly radius = 0.049
+  readonly path = new ThrowPath()
+  readonly radius = this.path.radius
+  readonly landing = this.path.landing
   readonly ball = new Vector3()
-  readonly landing = new Vector3()
-  private start = new Vector3()
+  readonly goal = new Vector3()
+  private dropStart = new Vector3()
   private elapsed = 0
-  private side = 1
+  private pastBall = false
+  private replay = false
   spin = 0
   framing = 0
+  overview = 0
+  anticipation = 0
   lookDown = 0
 
   get active() {
     return this.phase !== 'idle' && this.phase !== 'ready'
   }
 
+  get aiming() {
+    return this.phase === 'aim'
+  }
+
   get outbound() {
-    return this.phase === 'chase' || this.phase === 'pickup'
+    return this.phase === 'chase' || this.phase === 'recover' || this.phase === 'pickup'
+  }
+
+  get pace() {
+    if (this.path.range <= walkLimit) return 0
+    if (this.phase === 'chase') return this.path.range >= sprintRange ? 2.65 : 1.35
+    if (this.phase === 'return') return 1.16
+    return 0
   }
 
   get bend() {
@@ -50,36 +69,46 @@ export class Fetch {
     this.enter('idle')
   }
 
-  throw(player: Walker) {
-    this.enter('chase')
-    this.side *= -1
-    const { x, z, yaw } = player
-    const direction = yaw + this.side * (0.14 + Math.random() * 0.1)
-    const range = 4 + Math.random() * 1.2
-    this.start.set(x + 0.52 * Math.sin(yaw), 0.28, z - 0.52 * Math.cos(yaw))
-    this.landing.set(x + range * Math.sin(direction), this.radius, z - range * Math.cos(direction))
-    this.ball.copy(this.start)
+  aim(player: Walker) {
+    this.replay = this.phase === 'ready'
+    this.path.prepare(player)
+    this.enter('aim')
   }
 
-  private flight() {
-    const t = this.elapsed
-    // Each impact loses vertical and horizontal speed. The ball comes to rest in the grass.
-    const first = Math.min(1, t / 0.66)
-    const second = Math.min(1, Math.max(0, t - 0.66) / 0.32)
-    const third = Math.min(1, Math.max(0, t - 0.98) / 0.15)
-    const travel = 0.76 * first + 0.18 * second + 0.06 * third
-    const arc = (u: number, duration: number) => 4.905 * duration ** 2 * u * (1 - u)
-    this.ball.lerpVectors(this.start, this.landing, travel)
-    this.ball.y = this.radius + (this.start.y - this.radius) * (1 - first) +
-      arc(first, 0.66) + arc(second, 0.32) + arc(third, 0.15)
-    this.spin = -travel * 17
+  cancelAim() {
+    if (this.aiming) this.enter(this.replay ? 'ready' : 'idle')
+  }
+
+  throw(dog: Biscuit) {
+    if (!this.aiming) return
+    const runway = Math.hypot(this.landing.x - dog.x, this.landing.z - dog.z)
+    this.pastBall = this.path.range >= sprintRange && runway >= 3 && Math.random() < 0.2
+    this.approach(dog)
+    this.ball.copy(this.path.start)
+    this.spin = 0
+    this.enter('chase')
+  }
+
+  private approach(dog: Biscuit) {
+    // Aim the chest short of the ball so his nose meets it when he dips.
+    // On an overrun, pass just alongside the ball and brake a body length beyond it.
+    const angle = Math.atan2(this.landing.x - dog.x, this.landing.z - dog.z)
+    const forward = this.pastBall ? 0.98 : -0.4
+    const side = this.pastBall ? 0.31 : 0
+    this.goal.copy(this.landing)
+    this.goal.x += forward * Math.sin(angle) + side * Math.cos(angle)
+    this.goal.z += forward * Math.cos(angle) - side * Math.sin(angle)
   }
 
   update(dt: number, dog: Biscuit, player: Walker) {
-    this.framing = damp(this.framing, this.active ? 1 : 0, this.active ? 12 : 4, dt)
+    const flying = this.phase === 'chase' && this.elapsed < this.path.duration
+    const track = this.active && !this.aiming && !flying
+    this.framing = damp(this.framing, track ? 1 : 0, track ? 12 : 4, dt)
+    this.overview = damp(this.overview, this.aiming || flying ? 1 : 0, this.aiming || flying ? 10 : 2.6, dt)
+    this.anticipation = damp(this.anticipation, this.aiming ? 1 : 0, 8, dt)
     const returning = this.phase === 'offer' || this.phase === 'drop' || this.phase === 'ready'
     this.lookDown = damp(this.lookDown, returning ? 1 : 0, 5, dt)
-    if (this.phase === 'idle' || this.phase === 'ready') return
+    if (!this.active || this.aiming) return
     if (player.moving && (this.phase === 'offer' || this.phase === 'return')) {
       if (this.phase === 'offer') this.enter('return')
       dog.arriving = true
@@ -88,9 +117,24 @@ export class Fetch {
     const t = this.elapsed
     switch (this.phase) {
       case 'chase':
-        this.flight()
-        if (t >= 1.13 && !dog.arriving && dog.speed < 0.08) this.enter('pickup')
+      case 'recover': {
+        if (this.phase === 'chase') {
+          const travel = this.path.sample(t, this.ball)
+          this.spin = -travel * this.path.range * 4
+          if (t < this.path.duration) break
+        }
+        if (dog.arriving || dog.speed >= 0.08) break
+        if (this.pastBall) {
+          this.pastBall = false
+          this.approach(dog)
+          this.enter('recover')
+          dog.arriving = true
+        } else {
+          const facing = Math.atan2(this.landing.x - dog.x, this.landing.z - dog.z)
+          if (Math.abs(wrap(facing - dog.yaw)) < 0.1) this.enter('pickup')
+        }
         break
+      }
       case 'pickup':
         if (t >= 0.86) {
           this.enter('return')
@@ -102,12 +146,12 @@ export class Fetch {
         break
       case 'offer':
         if (t >= 0.9) {
-          this.start.copy(this.ball)
+          this.dropStart.copy(this.ball)
           this.enter('drop')
         }
         break
       case 'drop': {
-        const height = Math.max(0, this.start.y - this.radius)
+        const height = Math.max(0, this.dropStart.y - this.radius)
         const impact = Math.sqrt(height / 4.905)
         const bounce = Math.max(0, t - impact)
         this.ball.y = this.radius + Math.max(0, height - 4.905 * t * t, 4.905 * bounce * (0.14 - bounce))

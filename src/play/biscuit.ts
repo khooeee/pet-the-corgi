@@ -15,7 +15,8 @@ export class Biscuit {
   yaw = 0
   speed = 0
   turnSpeed = 0
-  readonly stride = 0.46
+  trot = 0
+  sprint = 0
   readonly walkSpeed = 0.66
   private readonly turnRadius = 0.24
   step = 0
@@ -44,6 +45,10 @@ export class Biscuit {
     return Math.hypot(this.speed, this.turnRadius * this.turnSpeed)
   }
 
+  get stride() {
+    return 0.46 + 0.11 * this.trot + 0.31 * this.sprint ** 2
+  }
+
   get settled() {
     if (this.arriving || this.resting || this.groundShift || this.fetch.active) return false
     if (this.command === 'stand') return this.progress === 0
@@ -61,6 +66,10 @@ export class Biscuit {
 
   call(command: Command = 'stand') {
     this.fetch.cancel()
+    this.prepare(command)
+  }
+
+  private prepare(command: Command) {
     this.command = command
     this.resting = false
     this.wait = 12
@@ -68,9 +77,15 @@ export class Biscuit {
     this.arriving = true
   }
 
-  throwBall(player: Walker) {
-    this.call()
-    this.fetch.throw(player)
+  aimFetch(player: Walker) {
+    this.prepare('stand')
+    this.fetch.aim(player)
+  }
+
+  throwBall() {
+    if (!this.fetch.aiming) return
+    this.arriving = true
+    this.fetch.throw(this)
   }
 
   private get settledDown() {
@@ -144,16 +159,17 @@ export class Biscuit {
     const forward = 1.29
     const side = 0.15
     const chase = this.fetch.outbound
-    const goal = chase ? this.fetch.landing : {
+    const goal = chase ? this.fetch.goal : {
       x: player.x + Math.sin(player.yaw) * forward + Math.cos(player.yaw) * side,
       z: player.z - Math.cos(player.yaw) * forward + Math.sin(player.yaw) * side,
     }
-    const remaining = distance(this, goal) - (chase ? 0.4 : 0)
-    if (remaining < 0.052) this.arriving = false
+    const remaining = distance(this, goal)
+    if (remaining < (chase ? 0.02 : 0.052)) this.arriving = false
     this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
     const viewer = Math.atan2(player.x - this.x, player.z - this.z)
-    const angle = chase ? Math.atan2(goal.x - this.x, goal.z - this.z) : viewer
-    const facing = chase ? angle : angle - 0.72
+    const watching = chase || this.fetch.aiming
+    const angle = watching ? Math.atan2(this.fetch.landing.x - this.x, this.fetch.landing.z - this.z) : viewer
+    const facing = chase ? angle : this.fetch.aiming ? angle + 0.55 : angle - 0.72
     const turning = this.progress === 0 && Math.abs(wrap(facing - this.yaw)) > 0.08
     const ready = !this.arriving && !turning && this.speed < 0.1
     this.changePose(dt, ready)
@@ -170,12 +186,17 @@ export class Biscuit {
         yaw = viewer + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -dt * 2.8, dt * 2.8)
+    const limit = dt * (this.fetch.phase === 'recover' ? 4.4 : 2.8)
+    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -limit, limit)
     this.yaw = wrap(this.yaw + turn)
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
-    const pace = chase ? 1.18 : player.moving ? 1.04 : this.walkSpeed
+    const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
     const speed = walk ? Math.min(remaining * 3.4, pace) * clamp(Math.cos(yaw - this.yaw)) : 0
     this.speed = damp(this.speed, speed, 7, dt)
+    // Change footfall timing as Biscuit accelerates, then settle back into a walk.
+    const chasing = this.fetch.pace > 0
+    this.trot = damp(this.trot, chasing ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
+    this.sprint = damp(this.sprint, chasing ? smooth(clamp((this.speed - 1.4) / 1.04)) : 0, 9, dt)
     const step = walk ? Math.min(remaining, this.speed * dt) : 0
     this.x += step * Math.sin(this.yaw)
     this.z += step * Math.cos(this.yaw)

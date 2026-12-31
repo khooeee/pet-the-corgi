@@ -74,3 +74,33 @@ test('each back paw trails at peak lift and the upper leg stays under the rump',
     assert.ok(peak > 0.047 && trail > 0.015 && trail < 0.04)
   }
 })
+
+test('a sprint has airborne strides without pulling the hips above the rump', () => {
+  const rig = model(), dog = new Biscuit()
+  dog.trot = dog.sprint = 1
+  dog.speed = 2.65
+  let airborne = 0
+  const planted = new Set<number>()
+  const previous = rig.legs.map(() => new Vector3())
+  for (let i = 0; i <= 100; i++) {
+    dog.step = i / 100
+    dog.z = dog.stride * dog.step
+    pose(rig, dog)
+    let contacts = 0
+    for (const [j, { foot, hip, anchor, front }] of rig.legs.entries()) {
+      const point = foot.getWorldPosition(new Vector3())
+      if (!front) assert.ok(Math.abs(hip.position.y - anchor.y) < 0.033)
+      if (point.y < 0.01801) {
+        contacts++
+        if (i && previous[j].y < 0.01801) {
+          assert.ok(point.distanceTo(previous[j]) < 0.001)
+          planted.add(j)
+        }
+      }
+      previous[j].copy(point)
+    }
+    if (!contacts) airborne++
+  }
+  assert.ok(airborne > 10 && airborne < 40)
+  assert.equal(planted.size, 4)
+})

@@ -37,8 +37,9 @@ export function tennisBall(scene: Scene, game: Fetch) {
   shadow.renderOrder = -10
   scene.add(ball, shadow)
   function update() {
-    ball.visible = shadow.visible = game.phase !== 'idle'
-    ball.position.copy(game.ball)
+    ball.visible = game.phase !== 'idle'
+    shadow.visible = ball.visible && !game.aiming
+    ball.position.copy(game.aiming ? game.path.start : game.ball)
     ball.rotation.set(game.spin, 0.3, 0.6)
     const height = Math.max(0, game.ball.y - r)
     shadow.position.set(game.ball.x - height * 0.35, 0.002, game.ball.z + height * 0.22)

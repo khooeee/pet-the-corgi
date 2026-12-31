@@ -10,7 +10,8 @@ const pitchAxis = new Vector3(1, 0, 0)
 export function pose(rig: Model, dog: Biscuit) {
   const { root, body, face, legs, tail } = rig
   const { sit, rest, pet } = dog
-  const { bend, grip, jaw: hold } = dog.fetch
+  const { bend, grip, jaw: hold, anticipation } = dog.fetch
+  const { sprint, trot } = dog
   const { relaxed, joy, flinch } = pet
   const growl = pet.growl * (1 - hold)
   const smile = dog.smile * (1 - growl)
@@ -20,7 +21,8 @@ export function pose(rig: Model, dog: Biscuit) {
   const step = dog.step * Math.PI * 2
   const t = dog.time
   const run = clamp(dog.pawSpeed / dog.walkSpeed)
-  const hop = 0.38 * run * Math.sin(step * 2 - 0.5)
+  const hop = (0.38 * run + 0.55 * trot) * (1 - 0.6 * sprint) * Math.sin(step * 2 - 0.5)
+  const bound = sprint * Math.sin(step - 1.23)
   const breath = Math.sin(t * 3.3 + joy * Math.sin(t * 4))
   const upright = 1 - sit - dog.roll - dog.sploot
   const lean = upright * (-0.038 * pet.back + 0.023 * pet.rump * Math.sin(4.2 * t))
@@ -33,15 +35,15 @@ export function pose(rig: Model, dog: Biscuit) {
   body.position.x = -0.258 * lean
   // Let the paws slide out before lowering the chest to the grass.
   const lowerChest = grounded ? 0.003 * stretch : 0.103 * sploot ** 2
-  body.position.y = 0.258 + 0.011 * hop - 0.014 * run - drop - lowerChest + 0.002 * breath
+  body.position.y = 0.258 + 0.011 * hop + 0.016 * bound - 0.014 * run - drop - lowerChest + 0.002 * breath
   body.rotation.set(
-    -haunch - 0.05 * hop + 0.032 * sploot + pitch,
+    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) + 0.032 * sploot + pitch,
     0,
-    angle + lean + 0.036 * run * Math.cos(step),
+    angle + lean + 0.036 * run * (1 - 0.8 * trot) * Math.cos(step),
     'ZXY',
   )
   body.scale.x = 1 + 0.014 * breath
-  const wag = clamp(0.16 + 0.5 * joy + 0.58 * run + 0.19 * Math.sin(t * 1.43)) * (1 - rest) * (1 - flinch)
+  const wag = clamp(0.16 + 0.5 * joy + 0.58 * run + 0.5 * anticipation + 0.19 * Math.sin(t * 1.43)) * (1 - rest) * (1 - flinch)
   const swish = (1 - relaxed) * Math.sin(t * 10.8 + 2 * Math.sin(t * 2.3)) + relaxed * Math.sin(5.4 * t)
   tail.rotation.y = (1 - 0.8 * sit) * wag * swish
   tail.rotation.x = 0.18 + 0.18 * wag * Math.cos(t * 9) * (1 - 0.7 * relaxed)
@@ -97,7 +99,7 @@ export function pose(rig: Model, dog: Biscuit) {
     Math.pow(Math.max(0, Math.cos(t * 0.71 + 1.3)), 12)
   // Extend the neck along the spine as the cheek comes down to the grass.
   face.node.position.x = 0.043 * side ** 2 - 0.025 * roll
-  const lower = 0.03 * sploot + 0.038 * rest + 0.055 * fore + 0.131 * roll
+  const lower = 0.03 * sploot + 0.038 * rest + 0.055 * fore + 0.131 * roll + 0.03 * sprint - 0.016 * anticipation
   face.node.position.y = 0.19 + 0.009 * hop - lower + 0.009 * nuzzle - 0.04 * sniff + 0.02 * sit - 0.15 * bend
   face.node.position.z = 0.256 + 0.066 * sploot + 0.05 * fore + 0.072 * roll + 0.052 * sit + 0.12 * bend
   face.node.rotation.set(
@@ -107,6 +109,8 @@ export function pose(rig: Model, dog: Biscuit) {
       0.25 * sniff +
       0.18 * rest +
       0.03 * hop +
+      0.14 * anticipation +
+      0.08 * sprint * Math.cos(step) +
       0.49 * roll +
       0.06 * sit,
     (1 - roll) * (dog.look + 0.12 * pet.back + (1 - rest) * 0.054 * Math.sin(t * 1.29)) - 0.72 * roll,
@@ -133,11 +137,12 @@ export function pose(rig: Model, dog: Biscuit) {
     const flick = Math.pow(Math.max(0, Math.cos(t * 2.1 + i * 14.3 + 1.21 * Math.sin(t * 0.7 + i))), 19)
     // Fold back the lower ear before it touches the grass, then let both splay out.
     const fold = s < 0 ? 0.62 * side : 0
-    const twitch = flick * (1 - relaxed)
+    const twitch = flick * (1 - relaxed) * (1 - anticipation)
     const flatten = 0.095 * hop + 0.21 * twitch + 0.32 * relaxed + 0.2 * pet.ear + 0.39 * rest + 0.62 * flinch
     const spread = 0.09 * hop + 0.16 * twitch + 0.18 * relaxed + 0.022 * Math.sin(t * 3 + i)
-    ear.rotation.x = -(1 - roll) * flatten - 1.65 * roll - fold
-    ear.rotation.z = -s * ((1 - roll) * spread + 0.92 * roll) - fold
+    const bounce = 0.29 * sprint + 0.23 * bound - 0.14 * anticipation
+    ear.rotation.x = -(1 - roll) * (flatten + bounce) - 1.65 * roll - fold
+    ear.rotation.z = -s * ((1 - roll) * (spread + 0.11 * bound - 0.1 * anticipation) + 0.92 * roll) - fold
   })
   const jaw = (1 - rest) * (0.018 + 0.016 * breath + 0.093 * run + 0.037 * joy)
   const opening = jaw * (1 - flinch) * (1 - smile) + (0.27 + 0.02 * breath) * smile
