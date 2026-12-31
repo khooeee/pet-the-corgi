@@ -94,8 +94,9 @@ test('Biscuit reaches down in stride, scoops at contact and starts back while li
     rng.mock.restore()
 
     let reaching = 0, scooping = 0, lifting = false
+    let peak = 0, slowing = 0, lowering = 0
     for (let i = 0; i < 8 * fps; i++) {
-      const prev = { x: dog.x, z: dog.z }
+      const prev = { x: dog.x, z: dog.z, speed: dog.speed, bend: game.bend }
       advance()
       const mouth = rig.face.node.localToWorld(new Vector3(0, -0.107, 0.213))
       const chest = rig.body.localToWorld(new Vector3(0, 0, 0.2))
@@ -110,16 +111,36 @@ test('Biscuit reaches down in stride, scoops at contact and starts back while li
         assert.ok(distance(prev, dog) > 0.1 * dt)
         assert.ok(mouth.distanceTo(game.ball) < game.radius)
         assert.ok(game.ball.y >= game.radius && game.ball.y < 0.07)
+        // Most of the dip comes from the forelegs, not a steep head tilt.
+        const hips = rig.body.localToWorld(new Vector3(0, 0, -0.33))
+        assert.ok(chest.y < 0.16 && hips.y > 0.245)
+        assert.ok(Math.abs(rig.face.node.rotation.x) < 0.36)
+        for (const { front, foot, shin } of rig.legs) {
+          if (!front) continue
+          const paw = foot.getWorldPosition(new Vector3())
+          assert.ok(paw.y >= 0.017 && paw.y < 0.025 && shin.rotation.x < -1.5)
+        }
         scooping += dt
       } else {
         assert.equal(game.grip, 0)
-        if (roll < 0.2 && game.phase === 'chase') assert.equal(game.bend, 0)
-        if (distance(dog, game.landing) > 0.49 && mouth.y < 0.19 && chest.y < 0.23 && rig.face.jaw.rotation.x > 0.25) {
+        if (game.phase === 'chase' && !game.skid) {
+          peak = Math.max(peak, dog.speed)
+          if (prev.speed > dog.speed && game.bend > 0) {
+            assert.ok(prev.speed - dog.speed < 4 * dt)
+            slowing += dt
+          }
+          if (game.bend > prev.bend) {
+            assert.ok(game.bend - prev.bend < 2.5 * dt)
+            lowering += dt
+          }
+        }
+        if (!game.skid && distance(dog, game.landing) > 0.49 && mouth.y < 0.19 && chest.y < 0.23 && rig.face.jaw.rotation.x > 0.25) {
           assert.ok(distance(prev, dog) > 0.4 * dt)
           reaching += dt
         }
       }
     }
+    assert.ok(peak > 0.6 && slowing >= 0.3 && lowering > 0.4)
     assert.ok(reaching >= 0.08 && scooping > 0 && scooping < 0.15 && lifting)
   }
 })
@@ -174,7 +195,7 @@ test('Biscuit follows the drop, then looks up at the player until the next throw
       return rig.tail.rotation.y
     })
     assert.ok(Math.min(...wag) < -0.3 && Math.max(...wag) > 0.3)
-    dog.growl('eye')
+    dog.growl()
     advance(20)
     assert.ok(rig.face.teeth.visible && gaze().angleTo(toPlayer) < 0.03)
     assert.ok(dog.fetch.ball.equals(ball))

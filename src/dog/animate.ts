@@ -14,7 +14,7 @@ const waitingPose = new Quaternion()
 export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const { root, sway, body, face, legs, tail } = rig
   const { sit, rest, pet } = dog
-  const { bend, grip, jaw: hold, anticipation, expectant, glance, skid } = dog.fetch
+  const { bend, grip, jaw: hold, anticipation, expectant, glance, skid, tracking } = dog.fetch
   const brace = skid?.brace ?? 0, bank = skid?.bank ?? 0
   const { sprint, trot } = dog
   const { relaxed, joy, flinch } = pet
@@ -48,14 +48,14 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   body.position.x = -0.258 * lean + 0.021 * bank
   // Let the paws slide out before lowering the chest to the grass.
   const lowerChest = grounded ? 0.003 * stretch : 0.103 * sploot ** 2
-  // Sit back against the forepaws, then lean into the turn.
-  const crouch = 0.045 * brace + 0.026 * Math.abs(bank)
-  // Tip forward over the forepaws to scoop, keeping the hips level and the muzzle steady.
-  const dip = 0.105 * bend
+  // Fold the forelegs to bring the chest down between the paws. Rotate
+  // about the hips so the hind legs can keep driving the last few steps.
+  const dip = 0.207 * bend
+  const crouch = 0.019 * brace + 0.012 * Math.abs(bank)
   const bob = (0.002 * breath - 0.014 * run) * (1 - bend)
-  body.position.y = 0.258 + 0.011 * hop + 0.016 * bound + bob - drop - lowerChest - crouch - 0.33 * dip
+  body.position.y = 0.258 + 0.011 * hop + 0.016 * bound + bob - drop - lowerChest - crouch - 0.33 * Math.sin(dip)
   body.rotation.set(
-    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) * bounce + 0.032 * sploot + pitch - 0.085 * brace + dip,
+    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) * bounce + 0.032 * sploot + pitch + dip,
     0,
     angle + lean + 0.036 * run * (1 - 0.8 * trot) * Math.cos(step) - 0.16 * bank,
     'ZXY',
@@ -80,7 +80,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     if (dog.roll) {
       poseLeg(leg, t, pet.belly)
     } else if ((run > 0.001 || wiggle > 0.001 || bend > 0) && !sit && !sploot) {
-      walkLeg(rig, leg, dog, run)
+      walkLeg(rig, leg, dog, run, dip)
     } else if (sit && front) {
       // Counter the chest rotation so the forepaws stay planted.
       hip.position.applyAxisAngle(pitchAxis, haunch)
@@ -110,8 +110,8 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   // Extend the neck along the spine as the cheek comes down to the grass.
   face.node.position.x = 0.043 * side ** 2 - 0.025 * roll
   const lower = 0.03 * sploot + 0.038 * rest + 0.055 * fore + 0.131 * roll + 0.03 * sprint * (1 - bend) - 0.016 * anticipation
-  face.node.position.y = 0.19 + 0.009 * hop - lower + 0.009 * nuzzle - 0.04 * sniff + 0.02 * sit - 0.096 * bend
-  face.node.position.z = 0.256 + 0.066 * sploot + 0.05 * fore + 0.072 * roll + 0.052 * sit + 0.095 * bend
+  face.node.position.y = 0.19 + 0.009 * hop - lower + 0.009 * nuzzle - 0.04 * sniff + 0.02 * sit - 0.071 * bend
+  face.node.position.z = 0.256 + 0.066 * sploot + 0.05 * fore + 0.072 * roll + 0.052 * sit + 0.013 * bend
   face.node.rotation.set(
     -0.024 +
       0.009 * breath -
@@ -120,7 +120,6 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
       0.18 * rest +
       0.03 * hop +
       0.14 * anticipation +
-      0.14 * brace + 0.17 * Math.abs(bank) +
       0.08 * sprint * Math.cos(step) * (1 - bend) +
       0.49 * roll +
       0.06 * sit,
@@ -130,8 +129,16 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   )
   face.node.rotateOnWorldAxis(pitchAxis, haunch)
   face.node.rotateOnWorldAxis(vertical, -swing * 0.9)
-  face.node.rotateX(0.725 * bend + 0.33 * glance)
-  if (expectant) {
+  face.node.rotateX(0.307 * bend + 0.33 * glance)
+  if (tracking) {
+    // Aim from the neck, compensating for the chest dipping and banking
+    // underneath it. The ball can be on either side during a skid.
+    body.worldToLocal(direction.copy(dog.fetch.ball)).sub(face.node.position)
+    const yaw = clamp(Math.atan2(direction.x, direction.z), -1.32, 1.32)
+    const pitch = Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))
+    gaze.set(pitch, yaw, 0, 'YXZ')
+    face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), tracking)
+  } else if (expectant) {
     // Aim from the neck to the player's actual eye level, even on a quick throw.
     let yaw = dog.look, elevation = 0.49 * dog.fetch.overview
     if (viewer) {

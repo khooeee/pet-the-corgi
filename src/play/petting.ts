@@ -16,7 +16,7 @@ export class Petting {
   private lids = 0
   private guardTime = 0
   private tension = 0
-  private protectEye = false
+  private blinkTime = 0
   flinch = 0
   squint = 0
   held = false
@@ -48,11 +48,15 @@ export class Petting {
     this.patTimeLeft = this.pats === patsToClose ? closeSeconds + 1 : patWindow
   }
 
-  warn(spot: 'eye' | 'snout') {
+  blink() {
+    this.release()
+    this.blinkTime = 0.17
+  }
+
+  warn() {
     this.release()
     this.excitement = 0
     this.guardTime = 0.55
-    this.protectEye = spot === 'eye'
   }
 
   stroke(zone: Zone, amount: number, direction: number) {
@@ -74,7 +78,8 @@ export class Petting {
     const guarding = this.guardTime > 0
     this.tension = clamp(this.tension + dt * (guarding ? 5 : -1.8))
     this.flinch = damp(this.flinch, guarding ? 1 : 0, guarding ? 12 : 5, dt)
-    this.squint = damp(this.squint, this.protectEye && this.guardTime > 0.38 ? 0.8 : 0, 18, dt)
+    this.blinkTime = Math.max(0, this.blinkTime - dt)
+    this.squint = damp(this.squint, this.blinkTime ? 0.8 : 0, 18, dt)
 
     // A held press can sustain closed eyes, but only separate pats count.
     if (!this.held || this.pats < patsToClose) this.patTimeLeft = Math.max(0, this.patTimeLeft - dt)

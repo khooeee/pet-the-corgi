@@ -78,8 +78,12 @@ export function face(head: Group, coat: Coat) {
     'head',
     230000,
   )
-  detail(upper, nose, '#262429', 0.37)
-  arc(upper, '#504a4b', 0.00054, [-0.011, -0.019, 0.221], [0, -0.018, 0.222], [0.007, -0.018, 0.221])
+  // Only the nose leather and nostrils are sensitive, not the bridge,
+  // whiskers or the fur above the lip.
+  const tip = new Group()
+  upper.add(tip)
+  detail(tip, nose, '#262429', 0.37)
+  arc(tip, '#504a4b', 0.00054, [-0.011, -0.019, 0.221], [0, -0.018, 0.222], [0.007, -0.018, 0.221])
   arc(upper, '#554747', 0.001, [0, -0.054, 0.219], [0, -0.061, 0.207], [0, -0.073, 0.203])
   // The lower lip and chin move together around the jaw joint.
   const jaw = new Group(),
@@ -99,15 +103,17 @@ export function face(head: Group, coat: Coat) {
     'head',
     110000,
   )
-  oval(lower, '#2d2122', 0, -0.095, 0.17, 0.032, 0.006, 0.025)
-  oval(lower, '#6c4140', 0, -0.088, 0.18, 0.023, 0.004, 0.019)
+  const gum = new Group()
+  lower.add(gum)
+  oval(gum, '#2d2122', 0, -0.095, 0.17, 0.032, 0.006, 0.025)
+  oval(gum, '#6c4140', 0, -0.088, 0.18, 0.023, 0.004, 0.019)
   for (let i = -2; i <= 2; i++) {
-    oval(lower, '#c4b8ab', i * 0.0065, -0.093, 0.195 - 0.0009 * i * i, 0.0037, 0.0026, 0.0019)
+    oval(gum, '#c4b8ab', i * 0.0065, -0.093, 0.195 - 0.0009 * i * i, 0.0037, 0.0026, 0.0019)
   }
   for (const s of [-1, 1]) {
-    oval(upper, '#0e0c10', s * 0.016, -0.034, 0.221, 0.0069, 0.0045, 0.002, -1).rotation.z = s * 0.38
+    oval(tip, '#0e0c10', s * 0.016, -0.034, 0.221, 0.0069, 0.0045, 0.002, -1).rotation.z = s * 0.38
     arc(
-      upper,
+      tip,
       '#151118',
       0.0012,
       [s * 0.015, -0.038, 0.222],
@@ -146,7 +152,11 @@ export function face(head: Group, coat: Coat) {
       )
     }
   }
-  const mouth = smile(parent, upper)
-  parent.traverse((part) => (part.userData.zone = 'snout'))
+  tip.traverse((part) => (part.userData.zone = 'nose'))
+  gum.traverse((part) => (part.userData.zone = 'mouth'))
+  const inside = new Group()
+  parent.add(inside)
+  const mouth = smile(inside, upper)
+  inside.traverse((part) => (part.userData.zone = 'mouth'))
   return { jaw, eyes: eyes(head), ...mouth }
 }
