@@ -1,10 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Box3, Mesh, Vector3 } from 'three'
 import { pose } from '../src/dog/animate.ts'
 import { model } from '../src/dog/model.ts'
 import { Biscuit } from '../src/play/biscuit.ts'
 import { Walk } from '../src/play/walk.ts'
+
+test('both rear heels stand directly under the rump', () => {
+  const rig = model()
+  pose(rig, new Biscuit())
+  rig.root.updateMatrixWorld()
+  const torso = rig.body.children.find((part) => part instanceof Mesh && part.material === rig.coat.skin)
+  assert.ok(torso)
+  const rear = new Box3().setFromObject(torso, true).min.z
+  for (const { foot, front } of rig.legs) {
+    if (front) continue
+    const heel = new Box3().setFromObject(foot, true).min
+    assert.ok(Math.abs(heel.z - rear) < 0.025)
+    assert.ok(Math.abs(heel.y) < 0.005)
+  }
+})
 
 test('a walking stride lifts all four paws separately and the planted feet stay still', () => {
   const rig = model(), dog = new Biscuit(), player = new Walk()

@@ -75,8 +75,9 @@ export function pose(rig: Model, dog: Biscuit) {
         foot.rotation.z = -sweep
         hip.position.y += 0.2 * sploot * sit ** 4
       }
-      hip.position.z += s * 0.024 * sit
-      hip.position.y += 0.036 * sit
+      // Bring the hips level and keep the paws on the grass as the back tilts.
+      hip.position.z -= leg.stagger * sit
+      hip.position.y += 0.061 * sit
       hip.rotation.x += haunch - 1.1 * sit
       shin.rotation.x += 1.1 * sit - hock
       foot.rotation.x += hock

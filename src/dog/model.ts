@@ -27,11 +27,19 @@ const nub = profile([
   [-0.014, 0.035, -0.03, 0.04],
   [0.008, 0, 0.004, 0.004],
 ])
-const thigh = profile([
+const upperArm = profile([
   [-0.086, 0, -0.035, -0.035],
   [-0.062, 0.043, -0.139, 0.048],
   [0, 0.06, -0.17, 0.07],
   [0.06, 0.047, -0.148, 0.043],
+  [0.085, 0, -0.063, -0.063],
+])
+// Taper the upper thigh into the rump as the knee swings underneath it.
+const thigh = profile([
+  [-0.061, 0, -0.046, -0.046],
+  [-0.044, 0.041, -0.128, 0.032],
+  [0, 0.056, -0.163, 0.048],
+  [0.06, 0.047, -0.146, 0.035],
   [0.085, 0, -0.063, -0.063],
 ])
 const calf = profile([
@@ -54,7 +62,8 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
   const hip = new Group(),
     shin = new Group(),
     foot = new Group()
-  hip.position.set(s * 0.087, -0.012, front ? 0.197 + s * 0.024 : -0.28 - s * 0.024)
+  const stagger = s * (front ? 0.024 : -0.014)
+  hip.position.set(s * 0.087, -0.012, (front ? 0.197 : -0.33) + stagger)
   body.add(hip)
   shin.position.set(0, -0.103, front ? 0.012 : -0.038)
   hip.add(shin)
@@ -64,7 +73,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
   shin.scale.set(0.94, 1, 1.05)
   shin.add(foot)
   hip.scale.set(front ? 0.86 : 1.06, 1, front ? 0.96 : 1.2)
-  pelt(hip, coat, thigh, fluffy.legs, 'back', 72000)
+  pelt(hip, coat, front ? upperArm : thigh, fluffy.legs, 'back', 72000)
   pelt(
     shin,
     coat,
@@ -92,7 +101,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
     oval(foot, '#523534', i * 0.021, -0.012, 0.049 - Math.abs(i) * 0.006, 0.009, 0.005, 0.012)
     oval(foot, '#c5b9a5', i * 0.019, 0.003, 0.071 - Math.abs(i) * 0.003, 0.007, 0.007, 0.012)
   }
-  return { hip, shin, foot, s, front, anchor: hip.position.clone() }
+  return { hip, shin, foot, s, front, stagger, anchor: hip.position.clone() }
 }
 
 export function model() {
