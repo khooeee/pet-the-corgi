@@ -25,6 +25,7 @@ const assets = {
   css,
   mp3: await data('assets/meadow.mp3', 'audio/mpeg'),
   growl: await data('assets/growl.mp3', 'audio/mpeg'),
+  skid: await data('assets/skid.mp3', 'audio/mpeg'),
   biscuit: await data('assets/biscuit.png', 'image/png'),
   jpg: await data('assets/meadow.jpg', 'image/jpeg'),
 }

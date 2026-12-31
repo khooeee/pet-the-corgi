@@ -7,6 +7,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
   const guide = document.querySelector<HTMLDialogElement>('#guide')!
   const audio = document.querySelector<HTMLAudioElement>('#ambience')!
   const warning = document.querySelector<HTMLAudioElement>('#growl')!
+  const skid = document.querySelector<HTMLAudioElement>('#skid')!
   const message = document.querySelector<HTMLElement>('#tip')!
   let muted = false,
     started = false
@@ -30,6 +31,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
     else {
       audio.pause()
       warning.pause()
+      skid.pause()
     }
   }
   const start = () => {
@@ -106,11 +108,12 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
     started = true
     sync()
   }
-  function growl() {
-    if (muted || paused() || !warning.paused) return
-    warning.currentTime = 0
-    warning.play().catch(() => {})
+  function playEffect(effect: HTMLAudioElement) {
+    if (!started || muted || paused() || !effect.paused) return
+    effect.currentTime = 0
+    effect.play().catch(() => {})
   }
+  const growl = () => playEffect(warning)
   function pet() {
     start()
     if (distance(dog, player) > 1.94) {
@@ -201,7 +204,13 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
     span.textContent = text
   }
   let phase = dog.fetch.phase
+  let lastSkid = dog.fetch.skid
   function update() {
+    if (lastSkid !== dog.fetch.skid) {
+      lastSkid = dog.fetch.skid
+      if (lastSkid) playEffect(skid)
+      else skid.pause()
+    }
     const seated = dog.command === 'sit'
     const rolling = dog.command === 'roll'
     const stretched = dog.command === 'sploot'

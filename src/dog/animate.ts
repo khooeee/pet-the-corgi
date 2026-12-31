@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Euler, Quaternion, Vector3 } from 'three'
 import { clamp } from '../math.ts'
 import type { Biscuit } from '../play/biscuit.ts'
 import type { Model } from './model.ts'
@@ -7,11 +7,15 @@ import { walkLeg } from './gait.ts'
 
 const pitchAxis = new Vector3(1, 0, 0)
 const vertical = new Vector3(0, 1, 0)
+const direction = new Vector3()
+const gaze = new Euler()
+const waitingPose = new Quaternion()
 
-export function pose(rig: Model, dog: Biscuit) {
+export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const { root, sway, body, face, legs, tail } = rig
   const { sit, rest, pet } = dog
-  const { bend, grip, jaw: hold, anticipation } = dog.fetch
+  const { bend, grip, jaw: hold, anticipation, expectant, glance, skid } = dog.fetch
+  const brace = skid?.brace ?? 0, bank = skid?.bank ?? 0
   const { sprint, trot } = dog
   const { relaxed, joy, flinch } = pet
   const growl = pet.growl * (1 - hold)
@@ -22,8 +26,8 @@ export function pose(rig: Model, dog: Biscuit) {
   const step = dog.step * Math.PI * 2
   const t = dog.time
   const run = clamp(dog.pawSpeed / dog.walkSpeed)
-  const hop = (0.38 * run + 0.55 * trot) * (1 - 0.6 * sprint) * Math.sin(step * 2 - 0.5)
-  const bound = sprint * Math.sin(step - 1.23)
+  const hop = (0.38 * run + 0.55 * trot) * (1 - 0.6 * sprint) * Math.sin(step * 2 - 0.5) * (1 - brace)
+  const bound = sprint * Math.sin(step - 1.23) * (1 - brace)
   const breath = Math.sin(t * 3.3 + joy * Math.sin(t * 4))
   const upright = 1 - sit - dog.roll - dog.sploot
   const lean = -0.038 * upright * pet.back
@@ -40,20 +44,22 @@ export function pose(rig: Model, dog: Biscuit) {
   sway.position.set(-pivot * Math.sin(swing), 0, pivot * (1 - Math.cos(swing)))
   const haunch = 0.47 * sit
   // Lean into back scratches around the line of the paws.
-  body.position.x = -0.258 * lean
+  body.position.x = -0.258 * lean + 0.021 * bank
   // Let the paws slide out before lowering the chest to the grass.
   const lowerChest = grounded ? 0.003 * stretch : 0.103 * sploot ** 2
-  body.position.y = 0.258 + 0.011 * hop + 0.016 * bound - 0.014 * run - drop - lowerChest + 0.002 * breath
+  // Sit back against the forepaws, then lean into the turn.
+  const crouch = 0.045 * brace + 0.026 * Math.abs(bank)
+  body.position.y = 0.258 + 0.011 * hop + 0.016 * bound - 0.014 * run - drop - lowerChest + 0.002 * breath - crouch
   body.rotation.set(
-    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) + 0.032 * sploot + pitch,
+    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) * (1 - brace) + 0.032 * sploot + pitch - 0.085 * brace,
     0,
-    angle + lean + 0.036 * run * (1 - 0.8 * trot) * Math.cos(step),
+    angle + lean + 0.036 * run * (1 - 0.8 * trot) * Math.cos(step) - 0.16 * bank,
     'ZXY',
   )
   body.scale.x = 1 + 0.014 * breath
   const wag = clamp(0.16 + 0.5 * joy + 0.58 * run + 0.5 * anticipation + 0.19 * Math.sin(t * 1.43)) * (1 - rest) * (1 - flinch)
   const swish = (1 - relaxed) * Math.sin(t * 10.8 + 2 * Math.sin(t * 2.3)) + relaxed * Math.sin(5.4 * t)
-  tail.rotation.y = (1 - 0.8 * sit) * wag * swish + 0.62 * wiggle * Math.sin(beat - 0.55)
+  tail.rotation.y = (1 - 0.8 * sit) * wag * swish + 0.62 * wiggle * Math.sin(beat - 0.55) - 0.5 * bank
   tail.rotation.x = 0.18 + 0.18 * wag * Math.cos(t * 9) * (1 - 0.7 * relaxed)
   rig.tag.rotation.z = -0.14 - 0.22 * run * Math.sin(step) - 0.19 * roll + 0.035 * relaxed * Math.sin(4 * t)
   rig.tag.rotation.x = -0.28 + haunch - 0.18 * run * Math.sin(2 * step)
@@ -98,7 +104,7 @@ export function pose(rig: Model, dog: Biscuit) {
   const nuzzle = relaxed * (1 - roll) * (1 - hold)
   const sniff =
     upright *
-    (dog.fetch.active ? 0 : 1) *
+    (dog.fetch.active ? 0 : 1 - expectant) *
     (1 - smile) *
     (1 - flinch) *
     (1 - rest) *
@@ -118,6 +124,7 @@ export function pose(rig: Model, dog: Biscuit) {
       0.18 * rest +
       0.03 * hop +
       0.14 * anticipation +
+      0.14 * brace + 0.17 * Math.abs(bank) +
       0.08 * sprint * Math.cos(step) +
       0.49 * roll +
       0.06 * sit,
@@ -127,7 +134,19 @@ export function pose(rig: Model, dog: Biscuit) {
   )
   face.node.rotateOnWorldAxis(pitchAxis, haunch)
   face.node.rotateOnWorldAxis(vertical, -swing * 0.9)
-  face.node.rotateX(0.9 * bend)
+  face.node.rotateX(0.9 * bend + 0.33 * glance)
+  if (expectant) {
+    // Aim from the neck to the player's actual eye level, even on a quick throw.
+    let yaw = dog.look, elevation = 0.49 * dog.fetch.overview
+    if (viewer) {
+      body.worldToLocal(direction.copy(viewer)).sub(face.node.position)
+      yaw = clamp(Math.atan2(direction.x, direction.z), -1.05, 1.05)
+      elevation = clamp(Math.atan2(direction.y, Math.hypot(direction.x, direction.z)), 0, 0.66)
+    }
+    const tilt = 0.1 + 0.065 * Math.sin(t * 2.2)
+    gaze.set(-elevation + 0.009 * breath, yaw, tilt, 'YXZ')
+    face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), expectant)
+  }
   // Draw back along the muzzle. Leave room for the lower ear against the grass.
   face.node.rotateY(0.34 * pet.turn * (1 - 0.8 * roll))
   face.node.rotateX(0.07 * flinch * (1 - roll))
@@ -149,7 +168,7 @@ export function pose(rig: Model, dog: Biscuit) {
     const twitch = flick * (1 - relaxed) * (1 - anticipation)
     const flatten = 0.095 * hop + 0.21 * twitch + 0.32 * relaxed + 0.2 * pet.ear + 0.39 * rest + 0.62 * flinch
     const spread = 0.09 * hop + 0.16 * twitch + 0.18 * relaxed + 0.022 * Math.sin(t * 3 + i)
-    const bounce = 0.29 * sprint + 0.23 * bound - 0.14 * anticipation
+    const bounce = 0.29 * sprint + 0.23 * bound - 0.14 * anticipation - 0.35 * brace
     ear.rotation.x = -(1 - roll) * (flatten + bounce) - 1.65 * roll - fold
     ear.rotation.z = -s * ((1 - roll) * (spread + 0.11 * bound - 0.1 * anticipation) + 0.92 * roll) - fold
   })
