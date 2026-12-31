@@ -53,8 +53,10 @@ export class WatchThrow {
     let gaze = Math.atan2(lateral, forward)
     if (Math.abs(gaze) > 2.7 && dog.look * gaze < 0) gaze = -gaze
     const target = clamp(gaze, -neckLimit, neckLimit)
-    const limit = (this.hurrying ? 7 : 4.6) * dt
-    dog.look += clamp(damp(0, target - dog.look, this.hurrying ? 36 : 26, dt), -limit, limit)
+    // Counter the quicker shoulder sweep without turning farther at the neck.
+    const limit = Math.max(this.hurrying ? 7 : 4.6, 1.65 * Math.abs(dog.turnSpeed)) * dt
+    const response = this.turn ? 64 : this.hurrying ? 36 : 26
+    dog.look += clamp(damp(0, target - dog.look, response, dt), -limit, limit)
   }
 
   private walk(dog: Biscuit, player: Walker, dt: number, across: number, depthGap: number, near: number) {
@@ -93,8 +95,10 @@ export class WatchThrow {
     // he's back in position so he doesn't alternate running and walking.
     if (near > 2.1) this.hurrying = true
     else if (gap < 0.1 && Math.abs(error) < 0.08 && dog.pawSpeed < dog.walkSpeed) this.hurrying = false
+    // A big change of heading needs a quick turn, not faster walking.
     const quick = this.hurrying ? 2.1 : 1
-    dog.turnSpeed = damp(dog.turnSpeed, quick * clamp(6 * error, -2.45, 2.45), 17 * quick, dt)
+    const turn = clamp(4 * Math.abs(error), quick, 2.1)
+    dog.turnSpeed = damp(dog.turnSpeed, turn * clamp(6 * error, -2.45, 2.45), 17 * turn, dt)
     dog.yaw = wrap(dog.yaw + dog.turnSpeed * dt)
     // Ease off instead of trying to match a long walk in reverse. If the
     // player stops short of passing him, he can still finish the step.
