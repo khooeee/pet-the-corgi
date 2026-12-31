@@ -16,6 +16,7 @@ export class Biscuit {
   yaw = 0
   speed = 0
   turnSpeed = 0
+  rockBack = 0
   trot = 0
   sprint = 0
   readonly walkSpeed = 0.66
@@ -183,6 +184,10 @@ export class Biscuit {
     const { skid, turnHome } = this.fetch
     const previousYaw = this.yaw
     const step = (skid ?? turnHome)?.move(this, dt) ?? this.steer(dt, player, near)
+    // Shift his weight without moving his footprints. Fade it out even if
+    // a throw or another cue interrupts the turn.
+    const load = this.fetch.watch?.rockBack ?? this.fetch.windup * (1 - clamp(this.speed / this.walkSpeed))
+    this.rockBack = damp(this.rockBack, load, 18, dt)
     // Change footfall timing as Biscuit accelerates, then settle back into a walk.
     const running = this.fetch.pace > 0 || this.fetch.aiming
     this.trot = damp(this.trot, running ? smooth(clamp((this.speed - 0.68) / 0.46)) : 0, 9, dt)
@@ -245,16 +250,22 @@ export class Biscuit {
     // Let the muzzle clear the grass before swinging the ball around.
     const lifting = this.fetch.phase === 'return' ? this.fetch.bend : 0
     const launch = walk ? this.fetch.launch : 0
-    const response = 1 + launch
-    const limit = dt * (2.8 + 3.6 * launch) * (1 - 0.85 * lifting ** 3)
-    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 * response : 5.5, dt), -limit, limit)
+    // Let the head go first, swing the shoulders through, then ease out
+    // over the last part of the arc rather than snapping onto the line.
+    const response = 1 + 0.5 * launch
+    const rate = 2.8 + launch * (2 - 4 * this.fetch.windup)
+    const limit = dt * rate * (1 - 0.85 * lifting ** 3)
+    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -limit, limit)
     this.yaw = wrap(this.yaw + turn)
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14 * response, dt)
     const pace = this.fetch.pace || (player.moving ? 1.04 : this.walkSpeed)
     const target = chase ? this.fetch.approachSpeed(pace) : Math.min(remaining * 3.4, pace)
-    // From broadside, turn the shoulders into the chase before pushing off.
-    const aligned = clamp(Math.cos(yaw - this.yaw))
-    const speed = walk ? target * (chase ? aligned ** 3 : aligned) : 0
+    // Gather the last turning steps into a walk before the running stride.
+    const error = wrap(yaw - this.yaw)
+    const aligned = clamp(Math.cos(error))
+    const gather = launch * smooth(clamp((Math.abs(error) - 0.05) / 0.24))
+    const paceLimit = target - gather * Math.max(0, target - this.walkSpeed)
+    const speed = walk ? paceLimit * (chase ? aligned ** 3 : aligned) : 0
     this.speed = damp(Math.max(0, this.speed), speed, 7 * response, dt)
     // Carry the last step through the bite rather than freezing on the approach mark.
     const step = scooping ? this.speed * dt : walk ? Math.min(remaining, this.speed * dt) : 0
@@ -262,7 +273,7 @@ export class Biscuit {
     this.z += step * Math.cos(this.yaw)
     // Lead with the muzzle at release, then straighten as the shoulders catch up.
     if (launch) {
-      const lead = launch * clamp(wrap(yaw - this.yaw) * 0.65, -0.65, 0.65)
+      const lead = launch * clamp(error * 0.65, -0.65, 0.65)
       const change = damp(0, lead - this.look, 6 + 12 * launch, dt)
       this.look += clamp(change, -7.5 * dt, 7.5 * dt)
     } else {

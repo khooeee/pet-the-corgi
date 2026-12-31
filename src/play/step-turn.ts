@@ -3,7 +3,7 @@ import { clamp, damp, wrap } from '../math.ts'
 import type { Biscuit } from './biscuit.ts'
 
 const { smoothstep } = MathUtils
-const liftTime = 0.34, pushTime = 0.36
+const pushTime = 0.36
 const inside = 0.103, trail = 0.1, plantTime = 0.1
 
 // Distance covered while smoothly accelerating from rest to unit speed.
@@ -17,6 +17,8 @@ function ramp(t: number, duration: number) {
 export class StepTurn {
   private readonly side
   private readonly tempo
+  private readonly lift
+  private readonly settle
   private readonly start
   private readonly plant
   private readonly handoff
@@ -33,9 +35,11 @@ export class StepTurn {
 
   constructor(dog: Biscuit, angle: number, distance = 0) {
     const { x, z, yaw, speed, fetch } = dog
-    // Speed up the whole pivot, including the foot contacts, when switching
-    // sides before a throw. Enter and leave it at normal walking speed.
-    this.tempo = fetch.aiming ? 2.4 : 1
+    // Leave time to sit back on the last backing step, then let the
+    // shoulders slow down before the feet push off in the new direction.
+    this.tempo = fetch.aiming ? 1.9 : 1
+    this.lift = fetch.aiming ? 0.56 : 0.34
+    this.settle = fetch.aiming ? 0.76 : pushTime
     this.start = { x, z, yaw, speed, sin: Math.sin(yaw), cos: Math.cos(yaw) }
     // On a near reversal either way is short. Turn inwards from the screen edge.
     const bend = Math.abs(angle)
@@ -57,8 +61,12 @@ export class StepTurn {
         Math.asin(clamp(this.radius / Math.hypot(dx, dz)))
     }
     this.rate = Math.min(2.26 + 0.22 * room, sweep / 0.43)
-    this.duration = sweep / this.rate + (liftTime + pushTime) / 2
+    this.duration = sweep / this.rate + (this.lift + this.settle) / 2
     this.pace = Math.min(fetch.pace || dog.walkSpeed, 0.53 + room * 0.52) / this.tempo
+  }
+
+  get rockBack() {
+    return this.tempo > 1 ? 1 - smoothstep(this.time, 0.14, this.lift) : 0
   }
 
   get done() {
@@ -76,7 +84,8 @@ export class StepTurn {
   // Sample the same path for the body now and each foot at its contact time.
   private sample(t: number, point: Vector3) {
     const push = ramp(t - this.duration + pushTime, pushTime)
-    const angle = this.rate * (ramp(t, liftTime) - push)
+    const brake = ramp(t - this.duration + this.settle, this.settle)
+    const angle = this.rate * (ramp(t, this.lift) - brake)
     const sin = Math.sin(angle), cos = Math.cos(angle)
     const arc = ramp(angle - 0.32 * this.handoff, 1.36 * this.handoff)
     this.arcCentre(angle - arc)

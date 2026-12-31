@@ -12,6 +12,7 @@ export class WatchThrow {
   private adjustingDepth = false
   private backed = 0
   sidestep = 0
+  rockBack = 0
   turn?: StepTurn
 
   move(dog: Biscuit, player: Walker, dt: number) {
@@ -39,6 +40,7 @@ export class WatchThrow {
       }
     }
     const step = this.turn?.move(dog, dt) ?? this.walk(dog, player, dt, across, 1.33 - depth, near)
+    if (this.turn) this.rockBack = this.turn.rockBack
     this.watchBall(dog, dt)
     return step
   }
@@ -95,10 +97,12 @@ export class WatchThrow {
     // he's back in position so he doesn't alternate running and walking.
     if (near > 2.1) this.hurrying = true
     else if (gap < 0.1 && Math.abs(error) < 0.08 && dog.pawSpeed < dog.walkSpeed) this.hurrying = false
-    // A big change of heading needs a quick turn, not faster walking.
+    // Gather over the back legs for a big change of direction, not for
+    // the small adjustments that keep the ball in view.
     const quick = this.hurrying ? 2.1 : 1
-    const turn = clamp(4 * Math.abs(error), quick, 2.1)
-    dog.turnSpeed = damp(dog.turnSpeed, turn * clamp(6 * error, -2.45, 2.45), 17 * turn, dt)
+    const turn = this.hurrying ? 1.8 : clamp(4 * Math.abs(error), 1, 1.8)
+    this.rockBack = clamp((Math.abs(error) - 0.55) / 0.85) * (1 - clamp(dog.speed / 1.4))
+    dog.turnSpeed = damp(dog.turnSpeed, turn * clamp(6 * error, -2.45, 2.45), 16, dt)
     dog.yaw = wrap(dog.yaw + dog.turnSpeed * dt)
     // Ease off instead of trying to match a long walk in reverse. If the
     // player stops short of passing him, he can still finish the step.
@@ -106,7 +110,8 @@ export class WatchThrow {
     // Run only nose-first, braking to a trot before the final short steps.
     const forward = this.hurrying ? clamp(gap * 3.2, 1.35, 2.65) : dog.walkSpeed
     const pace = this.reverse ? -backPace * quick : forward
-    const speed = walking ? pace * clamp(gap * 7) * clamp(Math.cos(error)) : 0
+    const line = clamp(Math.cos(error))
+    const speed = walking ? pace * clamp(gap * 7) * (this.hurrying && !this.reverse ? line ** 4 : line) : 0
     // Build up to a run over a few strides, but brake promptly on arrival.
     const response = speed > 1.4 ? 9 : 9 * quick
     dog.speed = damp(dog.speed, speed, walking ? response : 18, dt)

@@ -27,11 +27,12 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const step = dog.step * Math.PI * 2
   const t = dog.time
   const run = clamp(dog.pawSpeed / dog.walkSpeed)
-  const bounce = (1 - brace) * (1 - bend) * (1 - 0.6 * (turn?.weight ?? 0))
+  const upright = 1 - sit - dog.roll - dog.sploot
+  const rock = dog.rockBack * (1 - bend) * upright
+  const bounce = (1 - brace) * (1 - bend) * (1 - 0.6 * (turn?.weight ?? 0)) * (1 - rock)
   const hop = (0.38 * run + 0.55 * trot) * (1 - 0.6 * sprint) * Math.sin(step * 2 - 0.5) * bounce
   const bound = sprint * Math.sin(step - 1.23) * bounce
   const breath = Math.sin(t * 3.3 + joy * Math.sin(t * 4))
-  const upright = 1 - sit - dog.roll - dog.sploot
   const lean = -0.038 * upright * pet.back - 0.085 * (turn?.lean ?? 0)
   const wiggle = pet.rump * (1 - run) * (1 - flinch)
   const beat = t * 10.8 + 0.25 * Math.sin(t * 3.2)
@@ -52,11 +53,15 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   // Fold the forelegs to bring the chest down between the paws. Rotate
   // about the hips so the hind legs can keep driving the last few steps.
   const dip = 0.207 * bend
-  const crouch = 0.019 * brace + 0.012 * Math.abs(bank)
+  // Sit back a little over the hocks, keeping the shoulders up and the
+  // paws in their normal footprints as the weight comes forward again.
+  body.position.z = -0.041 * rock
+  const crouch = 0.019 * brace + 0.012 * Math.abs(bank) + 0.016 * rock
+  const tilt = dip - 0.069 * rock
   const bob = (0.002 * breath - 0.014 * run) * (1 - bend)
   body.position.y = 0.258 + 0.011 * hop + 0.016 * bound + bob - drop - lowerChest - crouch - 0.33 * Math.sin(dip)
   body.rotation.set(
-    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) * bounce + 0.032 * sploot + pitch + dip,
+    -haunch - 0.05 * hop - 0.082 * sprint * Math.cos(step - 1.08) * bounce + 0.032 * sploot + pitch + tilt,
     0,
     angle + lean + 0.036 * run * (1 - 0.8 * trot) * Math.cos(step) - 0.16 * bank,
     'ZXY',
@@ -81,8 +86,8 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     hip.position.copy(anchor)
     if (dog.roll) {
       poseLeg(leg, t, pet.belly)
-    } else if ((run > 0.001 || wiggle > 0.001 || bend > 0) && !sit && !sploot) {
-      walkLeg(rig, leg, dog, run, dip)
+    } else if ((run > 0.001 || wiggle > 0.001 || bend > 0 || rock > 0.001) && !sit && !sploot) {
+      walkLeg(rig, leg, dog, run, tilt)
     } else if (sit && front) {
       // Counter the chest rotation so the forepaws stay planted.
       hip.position.applyAxisAngle(pitchAxis, haunch)

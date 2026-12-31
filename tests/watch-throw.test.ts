@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Vector2, Vector3 } from 'three'
 import { pose } from '../src/dog/animate.ts'
 import { model } from '../src/dog/model.ts'
 import { wrap } from '../src/math.ts'
 import { Biscuit, distance } from '../src/play/biscuit.ts'
+import { viewpoint } from '../src/play/camera.ts'
 import { Walk } from '../src/play/walk.ts'
 
 function setup(fps: number, wait = 2) {
@@ -76,16 +77,17 @@ test('when left behind he runs to the hand, then settles without chasing the mar
   }
 })
 
-test('the muzzle leads a quick turn and push-off as soon as the ball leaves the hand', () => {
+test('on release the muzzle leads while the hips rock back, then the shoulders speed up and ease out', () => {
   for (const fps of [20, 60, 120]) {
     const { dog, game, rig, tick } = setup(fps)
     const head = rig.face.node, start = head.getWorldDirection(new Vector3())
     const yaw = dog.yaw
     dog.throwBall()
-    for (let i = 1; i <= 0.3 * fps; i++) {
-      const look = dog.look
+    for (let i = 1; i <= 0.55 * fps; i++) {
+      const { look, yaw: previous } = dog
       tick()
-      assert.ok(Math.abs(dog.look - look) * fps < 7.6)
+      const rate = Math.abs(wrap(dog.yaw - previous)) * fps
+      assert.ok(rate < 5 && Math.abs(dog.look - look) * fps < 7.6)
       for (const { foot, s } of rig.legs) {
         const across = rig.root.worldToLocal(foot.getWorldPosition(new Vector3())).x * s
         assert.ok(across > 0.02 && across < 0.16)
@@ -93,11 +95,49 @@ test('the muzzle leads a quick turn and push-off as soon as the ball leaves the 
       if (i === 0.1 * fps) {
         const gaze = head.getWorldDirection(new Vector3())
         assert.ok(start.angleTo(gaze) > 1 && gaze.y > 0.25)
-        assert.ok(Math.abs(wrap(dog.yaw - yaw)) > 0.5)
+        const sweep = Math.abs(wrap(dog.yaw - yaw))
+        const hips = rig.body.localToWorld(new Vector3(0, 0, -0.33))
+        assert.ok(hips.y < 0.235 && rig.root.worldToLocal(hips).z < -0.345)
+        assert.ok(sweep > 0.12 && sweep < 0.3 && dog.speed < 0.1)
       }
+      if (i === 0.2 * fps) assert.ok(rate > 4)
+      if (i === 0.4 * fps) assert.ok(rate < 2 && Math.abs(rig.body.position.z) < 0.002)
     }
     const bearing = Math.atan2(game.landing.x - dog.x, game.landing.z - dog.z)
     assert.ok(Math.abs(wrap(dog.yaw - bearing)) < 0.1 && dog.speed > 1)
+  }
+})
+
+test('he takes shorter turning steps and lines up before sprinting, even on a wide throw', (t) => {
+  t.mock.method(Math, 'random', () => 0.7)
+  for (const fps of [20, 60, 120]) {
+    const starts = []
+    for (const x of [-0.8, 0, 0.8]) {
+      const { dog, player, game, tick } = setup(fps)
+      const view = viewpoint()
+      view.resize(1280, 720)
+      view.update(player, dog)
+      game.path.aim(view.camera, new Vector2(x, 1), player)
+      dog.throwBall()
+      let running = false, peak = 0, gathered = false
+      for (let i = 1; i <= fps; i++) {
+        tick()
+        const bearing = Math.atan2(game.landing.x - dog.x, game.landing.z - dog.z)
+        const error = Math.abs(wrap(dog.yaw - bearing))
+        if (error > 0.4) peak = Math.max(peak, dog.pawSpeed)
+        if (error < 0.4 && dog.pawSpeed < peak * 0.9) gathered = true
+        if (!running && dog.speed > 1.4) {
+          // A shallow turn can flow straight into the run. A bigger
+          // sweep needs a slower step between the pivot and the sprint.
+          if (x >= 0) assert.ok(gathered)
+          assert.ok(error < 0.14 && Math.abs(dog.turnSpeed) < 2.5)
+          starts.push(i / fps)
+          running = true
+        }
+      }
+      assert.ok(running && dog.sprint > 0.8 && dog.speed > 2.45)
+    }
+    assert.ok(starts[0] < starts[1] && starts[1] < starts[2])
   }
 })
 
@@ -159,13 +199,13 @@ test('he turns promptly for a change of depth without speeding up his short step
     for (let i = 1; i <= 2 * fps; i++) {
       tick()
       assert.ok(Math.abs(dog.speed) <= dog.walkSpeed)
-      if (i === 0.3 * fps) assert.ok(Math.abs(wrap(dog.yaw - yaw)) > 1.2)
+      if (i === 0.35 * fps) assert.ok(Math.abs(wrap(dog.yaw - yaw)) > 1.2)
     }
     assert.ok(Math.abs(wrap(dog.yaw - yaw)) < 0.05 && error() < 0.05)
   }
 })
 
-test('a fast pass outruns the neck, then he plants a paw and turns in under three quarters of a second', () => {
+test('on a fast pass he rocks back over a planted paw, swings round and slows to line up', () => {
   for (const fps of [20, 60, 120]) {
     const { dog, player, game, rig, tick, error } = setup(fps)
     for (const key of ['KeyD', 'KeyA']) {
@@ -179,16 +219,21 @@ test('a fast pass outruns the neck, then he plants a paw and turns in under thre
         tick()
         const turning = game.stepTurn
         assert.ok(distance({ x, z }, dog) * fps < (turning ? 1.25 : 0.8) && distance(player, dog) >= 0.73)
-        assert.ok(Math.abs(wrap(yaw - dog.yaw)) * fps < (turning ? 5.5 : 2.5))
-        assert.ok(Math.abs(dog.look) <= 1.3 && Math.abs(dog.look - look) * fps < (turning ? 9 : 4.7))
+        const rate = Math.abs(wrap(yaw - dog.yaw)) * fps
+        assert.ok(rate < (turning ? 4.5 : 2.5))
+        assert.ok(Math.abs(dog.look) <= 1.3 && Math.abs(dog.look - look) * fps < (turning ? 7 : 4.7))
         if (dog.speed < -0.3 && !start) backing = true
         if (error() > 0.4) lag = true
         if (!turning) continue
         const time = ++frames / fps
-        if (time >= 0.35) assert.ok(error() < 0.16)
+        if (time === 0.1) assert.ok(rate < 1.5 && rig.body.position.z < -0.025)
+        if (time === 0.5) assert.ok(rate > 3.5 && Math.abs(rig.body.position.z) < 0.002)
+        if (time === 0.85) assert.ok(rate < 2.1 && dog.speed < 0.35)
+        if (time >= 0.45) assert.ok(error() < 0.16)
         start ??= { x, z }
         if (dog.speed > 0.4 && Math.abs(wrap(dog.yaw - before)) > 2) forward = true
-        for (const { foot, front, s } of rig.legs) {
+        for (const { foot, front, s, hip, anchor: joint } of rig.legs) {
+          if (!front && time <= 0.2) assert.ok(Math.abs(hip.position.y - joint.y) < 0.035)
           const point = foot.getWorldPosition(new Vector3())
           const across = rig.root.worldToLocal(point.clone()).x * s
           assert.ok(across > 0.02 && across < 0.16)
@@ -199,7 +244,8 @@ test('a fast pass outruns the neck, then he plants a paw and turns in under thre
           }
         }
       }
-      assert.ok(lag && backing && forward && start && locked >= 3 && frames / fps < 0.75)
+      assert.ok(lag && backing && forward && start && locked >= 3)
+      assert.ok(frames / fps > 0.9 && frames / fps < 1.1)
       assert.ok(distance(start, dog) > 0.2 && Math.abs(wrap(dog.yaw - before)) > 2.6)
       assert.ok(!game.stepTurn && game.aiming && dog.pawSpeed < 0.01 && error() < 0.05)
     }
