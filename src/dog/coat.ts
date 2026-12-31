@@ -38,10 +38,10 @@ export function makeCoat() {
         for (int i=0; i<SPOTS; ++i) {
           if (centers[i].w >= 1.) continue;
           vec3 delta = world-centers[i].xyz;
-          const float radius = .12;
+          const float radius = .14;
           if (dot(delta,delta) >= radius*radius) continue;
           float r = length(delta)/radius;
-          float weight = 1.-smoothstep(.15,1.,r);
+          float weight = 1.-smoothstep(.2,1.,r);
           float t = centers[i].w-.24*r;
           float push = weight*smoothstep(0.,.12,t)*(1.-smoothstep(.14,.45,t));
           float spring = weight*smoothstep(.16,.4,t)*(1.-smoothstep(.4,.76,t));
@@ -49,19 +49,20 @@ export function makeCoat() {
           lift = max(lift,spring);
           vec3 tangent = delta-n*dot(delta,n);
           vec3 outward = tangent/max(.022,length(tangent));
-          comb += outward*(push-.28*spring) + sweeps[i]*push;
+          comb += outward*(push-.45*spring) + sweeps[i]*push;
         }
         comb -= n*dot(n,comb);
         comb /= max(1.,length(comb));
-        // Light the resting coat so a pat moves the hairs without changing their color.
+        // Keep the base lighting tied to the resting coat.
         vec3 offset = -n*.0025*press;
         float tip = 0.;
         #ifdef FUR
           strand = fiber.xy;
           tip = fiber.y;
-          // Keep roots planted and let short hairs move less than the fluffy ruff.
-          float bend = tip*clamp(fiber.z/.03,.32,1.);
-          offset += bend*(.021*comb + n*(.015*lift-.006*press));
+          // Bow the visible middle of each strand while its root stays planted.
+          float reach = clamp((fiber.z-.004)/.026,.18,1.);
+          float bend = tip*(1.5-.5*tip)*reach;
+          offset += bend*(.031*comb + n*(.026*lift-.006*press));
         #endif
         vec3 c = mix(ginger,saddle,coat.y);
         c = mix(c,vec3(.985,.945,.87),coat.x);
@@ -72,6 +73,11 @@ export function makeCoat() {
         float bounce = .13*max(0.,dot(n,normalize(vec3(-.5,.2,1.))));
         tint = c*coat.w*(sky+bounce+vec3(.52,.39,.21)*sun);
         tint += (rim*.23+tip*.06)*sun*vec3(1.,.79,.5);
+        #ifdef FUR
+          // Catch light on moving tips, strongest where they turn toward the sun.
+          float sheen = .16*length(comb)+.28*max(0.,dot(comb,l))+.26*lift;
+          tint += tip*coat.w*min(.4,sheen)*vec3(1.,.89,.7);
+        #endif
         tint *= mix(.56,1.,smoothstep(.0,.135,world.y));
         gl_Position = projectionMatrix*viewMatrix*vec4(world+offset,1.);
       }
