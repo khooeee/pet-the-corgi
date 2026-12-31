@@ -14,7 +14,7 @@ function visit(fps = 60) {
     for (let i = 0; i < Math.round(seconds * fps); i++) dog.update(1 / fps, player)
     pose(rig, dog)
   }
-  advance(2.5)
+  advance(3.3)
   return { dog, rig, advance }
 }
 
@@ -34,19 +34,22 @@ test('standing pats keep Biscuit alert while he leans into the hand', () => {
     }
     dog.call('sit')
     advance(1)
-    dog.stroke('head', 0.22)
-    advance(1)
-    assert.equal(dog.pet.eyesClosed, 0)
+    for (let i = 0; i < 24; i++) {
+      dog.stroke('head', 0.22)
+      advance(0.3)
+      assert.equal(dog.pet.eyesClosed, 0)
+      assert.ok(rig.face.eyes.every((eye) => eye.open.visible && eye.open.scale.y > 0.9))
+    }
   }
 })
 
-test('only the fifth pat in a settled pose starts a slow close, then the eyes reopen', () => {
-  for (const command of ['sit', 'sploot', 'roll'] as const) {
+test('after twelve pats while lying down, the eyes drift shut over four seconds, then reopen', () => {
+  for (const command of ['sploot', 'roll'] as const) {
     const { dog, rig, advance } = visit()
     dog.call(command)
     advance(1.3)
     assert.ok(dog.settled)
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 11; i++) {
       dog.stroke('head', 0.22)
       advance(0.4)
       assert.equal(dog.pet.eyesClosed, 0)
@@ -55,19 +58,19 @@ test('only the fifth pat in a settled pose starts a slow close, then the eyes re
     dog.stroke(command === 'roll' ? 'belly' : 'ear', 0.22)
     advance(0.1)
     assert.ok(dog.pet.eyesClosed < 0.02)
-    advance(0.8)
+    advance(1.9)
     assert.ok(rig.face.eyes.every((eye) => eye.open.scale.y > 0.4 && eye.open.scale.y < 0.65))
-    advance(1)
+    advance(2.1)
     assert.ok(rig.face.eyes.every((eye) => eye.closed.visible))
-    advance(2)
+    advance(2.5)
     assert.equal(dog.pet.eyesClosed, 0)
   }
 })
 
 test('one long drag, pauses, transition pats and a previous trick cannot build up extra pats', () => {
   const { dog, advance } = visit()
-  dog.call('sit')
-  for (let i = 0; i < 8; i++) dog.stroke('head', 0.22)
+  dog.call('sploot')
+  for (let i = 0; i < 12; i++) dog.stroke('head', 0.22)
   advance(1)
   dog.stroke('ear', 0.22)
   dog.pet.held = true
@@ -77,21 +80,21 @@ test('one long drag, pauses, transition pats and a previous trick cannot build u
     assert.equal(dog.pet.eyesClosed, 0)
   }
   dog.pet.held = false
-  for (let i = 0; i < 4; i++) dog.stroke('back', 0.22)
+  for (let i = 0; i < 10; i++) dog.stroke('back', 0.22)
   advance(1.8)
   assert.equal(dog.pet.eyesClosed, 0)
   advance(1)
   dog.stroke('back', 0.22)
   advance(1.2)
   assert.equal(dog.pet.eyesClosed, 0)
-  for (let i = 0; i < 3; i++) dog.stroke('ear', 0.22)
-  dog.call('sploot')
+  for (let i = 0; i < 10; i++) dog.stroke('ear', 0.22)
+  dog.call('roll')
   advance(2)
   dog.stroke('head', 0.22)
   advance(1)
   assert.equal(dog.pet.eyesClosed, 0)
-  for (let i = 0; i < 4; i++) dog.stroke('ear', 0.22)
-  advance(2)
+  for (let i = 0; i < 11; i++) dog.stroke('ear', 0.22)
+  advance(4.2)
   assert.equal(dog.pet.eyesClosed, 1)
   dog.call()
   advance(1)
@@ -150,4 +153,29 @@ test('holding a pat keeps Biscuit content until released or given another cue', 
   advance(0.9)
   assert.ok(!dog.pet.active && !dog.pet.held)
   assert.equal(dog.sit, 1)
+})
+
+test('sensitive touches interrupt affection and turn his head away without starting a sleepy close', () => {
+  for (const spot of ['eye', 'snout'] as const) {
+    for (const side of [-1, 1]) {
+      const { dog, rig, advance } = visit()
+      dog.call('sploot')
+      advance(1)
+      for (let i = 0; i < 11; i++) dog.stroke('back', 0.22)
+      dog.pet.held = true
+      advance(0.6)
+      const start = rig.face.node.position.clone()
+      dog.pullAway(spot, side * 0.04)
+      advance(0.13)
+      assert.ok(!dog.pet.active && !dog.pet.held && dog.pet.turn * side < 0)
+      const forward = new Vector3(0, 0, 1).applyQuaternion(rig.face.node.quaternion)
+      assert.ok(start.sub(rig.face.node.position).dot(forward) > 0.02)
+      assert.ok(spot === 'eye' ? dog.pet.squint > 0.5 : !dog.pet.squint)
+      advance(0.35)
+      assert.ok(!rig.face.tongue.visible && !dog.pet.eyesClosed)
+      dog.stroke('ear', 0.22)
+      advance(1.2)
+      assert.ok(dog.pet.flinch < 0.01 && dog.pet.relaxed > 0.7 && !dog.pet.eyesClosed)
+    }
+  }
 })

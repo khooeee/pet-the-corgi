@@ -17,7 +17,7 @@ function setup(yaw = 0) {
     pose(rig, dog)
     rig.root.updateMatrixWorld()
   }
-  for (let i = 0; i < 180; i++) frame()
+  for (let i = 0; i < 300; i++) frame()
   const start = rig.root.matrixWorld.clone().invert()
   const offset = () => rig.root.position.clone().applyMatrix4(start)
   return { dog, rig, player, frame, offset }
@@ -92,4 +92,27 @@ test('an interrupted roll retraces the same path before sitting', () => {
     previous = current
   }
   assert.equal(dog.sit, 1)
+})
+
+test('the turn between a sploot and belly rub stays low and can reverse mid-turn', () => {
+  const { dog, rig, frame } = setup()
+  dog.call('sploot')
+  for (let i = 0; i < 70; i++) frame()
+  const bounds = new Box3()
+  for (const [action, frames] of [['roll', 42], ['sploot', 60], ['roll', 80], ['sploot', 80]] as const) {
+    dog.call(action)
+    for (let i = 0; i < frames; i++) {
+      const previous = rig.root.position.clone()
+      frame()
+      assert.equal(dog.sploot + dog.roll, 1)
+      assert.ok(rig.body.position.y < 0.18 && previous.distanceTo(rig.root.position) < 0.02)
+      bounds.makeEmpty()
+      rig.root.traverseVisible((part) => {
+        if (part instanceof Mesh && part.material === rig.coat.skin) bounds.expandByObject(part, true)
+      })
+      assert.ok(Math.abs(bounds.min.y) < 0.02, `ground clearance ${bounds.min.y}`)
+    }
+    if (frames === 42) assert.ok(!dog.settled && dog.roll > 0 && dog.roll < 1)
+    else assert.ok(dog.settled && dog[action] === 1)
+  }
 })

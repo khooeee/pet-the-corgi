@@ -1,6 +1,7 @@
 import { clamp, damp, wrap } from '../math.ts'
 import type { Zone } from '../dog/pelt.ts'
 import { Petting } from './petting.ts'
+import { Fetch } from './fetch.ts'
 
 type Point = { x: number; z: number }
 export type Walker = Point & { yaw: number; moving: boolean }
@@ -13,6 +14,10 @@ export class Biscuit {
   z = -3.1
   yaw = 0
   speed = 0
+  turnSpeed = 0
+  readonly stride = 0.5
+  readonly walkSpeed = 1.05
+  private readonly turnRadius = 0.24
   step = 0
   time = 0
   wait = 12
@@ -22,7 +27,9 @@ export class Biscuit {
   command: Command = 'stand'
   private pose: Command = 'stand'
   private progress = 0
+  private groundTurn = 0
   readonly pet = new Petting()
+  readonly fetch = new Fetch()
   look = 0
   private nextSmile = 4.5
   private smileUntil = -Infinity
@@ -32,8 +39,12 @@ export class Biscuit {
     return smooth(this.grin)
   }
 
+  get pawSpeed() {
+    return Math.hypot(this.speed, this.turnRadius * this.turnSpeed)
+  }
+
   get settled() {
-    if (this.arriving || this.resting) return false
+    if (this.arriving || this.resting || this.groundTurn || this.fetch.active) return false
     if (this.command === 'stand') return this.progress === 0
     return this.pose === this.command && this.progress === 1
   }
@@ -41,13 +52,14 @@ export class Biscuit {
     return this.pose === 'sit' ? smooth(this.progress) : 0
   }
   get roll() {
-    return this.pose === 'roll' ? smooth(this.progress) : 0
+    return this.pose === 'roll' ? smooth(this.progress) : smooth(this.groundTurn)
   }
   get sploot() {
-    return this.pose === 'sploot' ? smooth(this.progress) : 0
+    return this.pose === 'sploot' ? smooth(this.progress) * (1 - this.roll) : 0
   }
 
   call(command: Command = 'stand') {
+    this.fetch.cancel()
     this.command = command
     this.resting = false
     this.wait = 12
@@ -55,8 +67,21 @@ export class Biscuit {
     this.arriving = true
   }
 
+  throwBall(player: Walker) {
+    this.call()
+    this.fetch.throw(player)
+  }
+
   private get settledDown() {
-    return this.command !== 'stand' && this.settled
+    return (this.command === 'sploot' || this.command === 'roll') && this.settled
+  }
+
+  pullAway(spot: 'eye' | 'snout', x: number) {
+    this.pet.pullAway(spot, x)
+    this.wait = 15
+    this.resting = false
+    this.smileUntil = this.time
+    this.nextSmile = Math.max(this.nextSmile, this.time + 3)
   }
 
   stroke(zone: Zone, amount: number, direction = 1, gesture: 'pat' | 'drag' = 'pat') {
@@ -77,59 +102,81 @@ export class Biscuit {
     this.grin = clamp(this.grin + dt * (this.time < this.smileUntil ? 2.3 : -3))
   }
 
+  private changePose(dt: number, ready: boolean) {
+    const wanted = this.resting ? 'sploot' : this.command
+    // Keep both ends of the ground turn reversible, even mid-tuck.
+    if (this.progress === 1 && this.pose === 'roll' && wanted === 'sploot') {
+      this.pose = 'sploot'
+      this.groundTurn = 1
+    }
+    if (this.progress === 1 && this.pose === 'sploot' && (wanted === 'roll' || this.groundTurn)) {
+      this.groundTurn = clamp(this.groundTurn + dt * (wanted === 'roll' ? 0.8 : -0.8))
+      if (this.groundTurn === 1) {
+        this.pose = 'roll'
+        this.groundTurn = 0
+      }
+      return
+    }
+    if (this.progress === 0) this.pose = wanted
+    const lying = (this.pose === 'roll' || this.pose === 'sploot') && (wanted === 'roll' || wanted === 'sploot')
+    const target = ready && wanted !== 'stand' && (this.pose === wanted || lying) ? 1 : 0
+    const pace = this.pose === 'roll' ? 0.9 : 1.3
+    this.progress += clamp(target - this.progress, -dt * pace, dt * pace)
+  }
+
   update(dt: number, player: Walker) {
     this.time += dt
     this.pet.update(dt, this.settledDown)
     if (!this.pet.held) this.wait -= dt
     const near = distance(this, player)
     const outOfReach = !this.arriving && (near > 2.1 || near < 0.86)
-    if (outOfReach || (this.command !== 'stand' && player.moving)) this.call()
+    if (!this.fetch.active && (outOfReach || (this.command !== 'stand' && player.moving))) this.call()
+    this.fetch.update(dt, this, player)
+    if (this.fetch.active) this.wait = 15
     if (this.wait <= 0 && this.command === 'stand' && !this.arriving) {
       this.resting = !this.resting
       this.wait = this.resting ? 6 : 18
     }
     const forward = 1.29
     const side = 0.15
-    const goal = {
+    const chase = this.fetch.outbound
+    const goal = chase ? this.fetch.landing : {
       x: player.x + Math.sin(player.yaw) * forward + Math.cos(player.yaw) * side,
       z: player.z - Math.cos(player.yaw) * forward + Math.sin(player.yaw) * side,
     }
-    const remaining = distance(this, goal)
+    const remaining = distance(this, goal) - (chase ? 0.4 : 0)
     if (remaining < 0.052) this.arriving = false
     this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
-    const angle = Math.atan2(player.x - this.x, player.z - this.z)
-    const facing = angle - 0.72
+    const viewer = Math.atan2(player.x - this.x, player.z - this.z)
+    const angle = chase ? Math.atan2(goal.x - this.x, goal.z - this.z) : viewer
+    const facing = chase ? angle : angle - 0.72
     const turning = this.progress === 0 && Math.abs(wrap(facing - this.yaw)) > 0.08
     const ready = !this.arriving && !turning && this.speed < 0.1
-    // Naps use the same stretch. Return to standing before changing poses.
-    const wanted = this.resting ? 'sploot' : this.command
-    if (this.progress === 0) this.pose = wanted
-    const target = ready && wanted !== 'stand' && this.pose === wanted ? 1 : 0
-    const pace = this.pose === 'roll' ? 0.9 : 1.3
-    this.progress += clamp(target - this.progress, -dt * pace, dt * pace)
+    this.changePose(dt, ready)
 
     const walk = this.arriving && this.progress === 0 && !this.pet.active
-    let yaw = this.roll ? this.yaw : facing - 0.23 * this.sploot
+    let yaw = this.roll && !this.groundTurn ? this.yaw : facing - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
       // Approach from the side if the viewer is between Biscuit and the destination.
-      const ahead = wrap(yaw - angle)
+      const ahead = wrap(yaw - viewer)
       const along = near * Math.cos(ahead)
       if (near < 1.26 && along > 0 && along < remaining) {
         const tangent = Math.acos(clamp((near - 0.76) * 1.3))
-        yaw = angle + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
+        yaw = viewer + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    const turn = damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt)
-    this.yaw = wrap(this.yaw + clamp(turn, -dt * 4, dt * 4))
-    const speed = walk ? Math.min(remaining * 3.4, 2) * clamp(Math.cos(yaw - this.yaw)) : 0
-    this.speed = damp(this.speed, speed, 9, dt)
-    if (walk) {
-      const step = Math.min(remaining, this.speed * dt)
-      this.x += step * Math.sin(this.yaw)
-      this.z += step * Math.cos(this.yaw)
-      this.step += step * 13.8
-    }
+    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -dt * 4, dt * 4)
+    this.yaw = wrap(this.yaw + turn)
+    this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
+    const pace = chase ? 1.62 : player.moving ? 1.5 : this.walkSpeed
+    const speed = walk ? Math.min(remaining * 3.4, pace) * clamp(Math.cos(yaw - this.yaw)) : 0
+    this.speed = damp(this.speed, speed, 7, dt)
+    const step = walk ? Math.min(remaining, this.speed * dt) : 0
+    this.x += step * Math.sin(this.yaw)
+    this.z += step * Math.cos(this.yaw)
+    // The paws still travel around the body when he turns in place.
+    this.step += Math.hypot(step, this.progress ? 0 : this.turnRadius * turn) / this.stride
     this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
     this.expression(dt)
     if (distance(this, player) < 0.73) {

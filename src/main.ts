@@ -7,6 +7,7 @@ import { Biscuit } from './play/biscuit.ts'
 import { pointer } from './play/pointer.ts'
 import { Walk } from './play/walk.ts'
 import { meadow } from './world/meadow.ts'
+import { tennisBall } from './world/ball.ts'
 
 const splash = document.querySelector<HTMLElement>('#splash')!
 async function run() {
@@ -18,11 +19,12 @@ async function run() {
   const { camera, resize, update } = viewpoint()
   const small = matchMedia('(pointer:coarse)').matches
   const rig = model()
+  const toy = tennisBall(scene, dog.fetch)
   scene.add(rig.root)
   const landscape = document.querySelector<HTMLImageElement>('#landscape')!
   const wind = await meadow(scene, landscape.src, small)
   const ui = controls(dog, player)
-  pointer(canvas, camera, rig, dog, player, ui)
+  pointer(canvas, camera, rig, dog, player, ui, toy.ball)
 
   function layout() {
     const pixels = small ? 1500000 : 3200000
@@ -42,6 +44,7 @@ async function run() {
     ui.update()
     update(player, dog)
     pose(rig, dog)
+    toy.update()
     rig.coat.ruffles.update(dog.time)
     wind(camera, dog.time, rig.root)
     renderer.render(scene, camera)
