@@ -114,6 +114,17 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const lower = 0.03 * sploot + 0.038 * rest + 0.055 * fore + 0.131 * roll + 0.03 * sprint * (1 - bend) - 0.016 * anticipation
   face.node.position.y = 0.19 + 0.009 * hop - lower + 0.009 * nuzzle - 0.04 * sniff + 0.02 * sit - 0.071 * bend
   face.node.position.z = 0.256 + 0.066 * sploot + 0.05 * fore + 0.072 * roll + 0.052 * sit + 0.013 * bend
+  // Pivot from the upper neck, keeping the lower cheek clear of the ruff.
+  // Reach along the gaze and let the skull lean toward the dipping ear.
+  const alert = (1 - fore - sploot) * (1 - bend) * (1 - 0.5 * run)
+  const lift = 0.02 - 0.005 * sit + 0.01 * curiosity.ears
+  const forward = 0.034 + 0.012 * curiosity.ears
+  const sideways = -0.04 * Math.sin(curiosity.tilt + pet.tilt)
+  direction
+    .set(sideways, lift, forward)
+    .applyAxisAngle(vertical, dog.look)
+    .applyAxisAngle(pitchAxis, haunch)
+  face.node.position.addScaledVector(direction, alert)
   face.node.rotation.set(
     -0.024 +
       0.009 * breath -

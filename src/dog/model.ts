@@ -19,7 +19,13 @@ const torso = profile([
   [0.28, 0.104, -0.11, 0.17],
   [0.324, 0.061, -0.053, 0.14],
   [0.347, 0, 0.045, 0.045],
-])
+], (p) => {
+  // Taper the shoulders above the sloping collar to meet the base of the skull.
+  const throat = Math.max(0, p.y + 0.48 * p.z - 0.23)
+  p.x *= 1 - 2.3 * throat
+  p.y -= 0.14 * throat
+  p.z -= 0.14 * throat
+})
 const nub = profile([
   [-0.112, 0, 0.03, 0.03],
   [-0.084, 0.032, 0.003, 0.064],
