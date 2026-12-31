@@ -53,6 +53,7 @@ export function pose(rig: Model, dog: Biscuit) {
     hip.rotation.x = grounded ? 0 : front ? -0.96 * sploot : reach
     hip.rotation.z = s * 0.22 * sploot
     shin.rotation.x = 0
+    foot.rotation.z = 0
     foot.rotation.x = -hip.rotation.x - shin.rotation.x + (front ? 0 : point)
     hip.position.copy(anchor)
     if (dog.roll) {
@@ -65,7 +66,14 @@ export function pose(rig: Model, dog: Biscuit) {
       hip.rotation.x += haunch
     } else if (sit) {
       // Fold both hind legs forward as the rump sinks.
-      const hock = Math.acos(1 - 0.64 * sit - 0.5 * sit * (1 - sit))
+      const hock = sploot ? Math.acos(0.36) * sit : Math.acos(1 - 0.64 * sit - 0.5 * sit * (1 - sit))
+      if (sploot) {
+        // Sweep the hind paws around the hips and keep the toe pads near the grass.
+        const sweep = s * 1.6 * Math.sqrt(sit * sploot)
+        hip.rotation.z += sweep
+        foot.rotation.z = -sweep
+        hip.position.y += 0.2 * sploot * sit ** 4
+      }
       hip.position.z += s * 0.024 * sit
       hip.position.y += 0.036 * sit
       hip.rotation.x += haunch - 1.1 * sit
