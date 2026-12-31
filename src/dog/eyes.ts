@@ -38,9 +38,9 @@ export function eyes(parent: Group) {
     oval(open, '#65707b', -0.003, 0.005, 0.013, 0.007, 0.003, 0.0007, -1).rotation.z = -0.2
     oval(open, '#fffbef', 0.002, 0.005, 0.014, 0.0022, 0.0021, 0.001, -1)
     oval(open, '#cfd5de', -0.006, 0.002, 0.014, 0.0011, 0.0012, 0.0006, -1)
-    const closed = arc(socket, '#4b3628', 0.0016, [-0.019, 0, 0.006], [0, -0.004, 0.009], [0.02, 0, 0.004])
+    const closed = arc(socket, '#4b3628', 0.0009, [-0.019, 0, 0.006], [0, -0.004, 0.009], [0.02, 0, 0.004])
     closed.visible = false
     socket.traverse((part) => (part.userData.zone = 'eye'))
-    return { open, closed }
+    return { open, closed, s }
   })
 }

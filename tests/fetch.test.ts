@@ -26,13 +26,13 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
       toy.ball.updateMatrixWorld()
     }
     dog.call('roll')
-    for (let i = 0; i < 4 * fps; i++) advance()
+    for (let i = 0; i < 5 * fps; i++) advance()
     assert.equal(dog.roll, 1)
     for (let round = 0; round < 2; round++) {
       dog.throwBall(player)
       const phases = new Set<string>()
       let peak = 0, bounce = 0, dipped = false
-      for (let i = 0; i < 13 * fps && game.active; i++) {
+      for (let i = 0; i < 15 * fps && game.active; i++) {
         advance()
         phases.add(game.phase)
         assert.ok(toy.ball.visible && game.ball.y >= game.radius - 1e-6)

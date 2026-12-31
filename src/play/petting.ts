@@ -15,6 +15,7 @@ export class Petting {
   private patTimeLeft = 0
   private lids = 0
   private guardTime = 0
+  private tension = 0
   private side = 0
   private protectEye = false
   flinch = 0
@@ -40,6 +41,10 @@ export class Petting {
     return this.lids ** 2 * (3 - 2 * this.lids)
   }
 
+  get growl() {
+    return this.tension ** 2 * (3 - 2 * this.tension)
+  }
+
   countPat() {
     this.pats = Math.min(this.pats + 1, patsToClose)
     this.patTimeLeft = this.pats === patsToClose ? closeSeconds + 1 : patWindow
@@ -48,7 +53,7 @@ export class Petting {
   pullAway(spot: 'eye' | 'snout', x: number) {
     this.release()
     this.excitement = 0
-    this.guardTime = 0.42
+    this.guardTime = 0.55
     this.side = x < -0.005 ? 1 : -1
     this.protectEye = spot === 'eye'
   }
@@ -70,9 +75,10 @@ export class Petting {
   update(dt: number, settledDown: boolean) {
     this.guardTime = Math.max(0, this.guardTime - dt)
     const guarding = this.guardTime > 0
+    this.tension = clamp(this.tension + dt * (guarding ? 5 : -1.8))
     this.flinch = damp(this.flinch, guarding ? 1 : 0, guarding ? 12 : 5, dt)
     this.turn = damp(this.turn, guarding ? this.side : 0, guarding ? 8 : 5, dt)
-    this.squint = damp(this.squint, this.protectEye && this.guardTime > 0.25 ? 0.8 : 0, 18, dt)
+    this.squint = damp(this.squint, this.protectEye && this.guardTime > 0.38 ? 0.8 : 0, 18, dt)
 
     // A held press can sustain closed eyes, but only separate pats count.
     if (!this.held || this.pats < patsToClose) this.patTimeLeft = Math.max(0, this.patTimeLeft - dt)

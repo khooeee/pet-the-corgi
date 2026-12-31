@@ -4,7 +4,8 @@ import type { Walk } from './walk.ts'
 export function controls(dog: Biscuit, player: Walk) {
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const guide = document.querySelector<HTMLDialogElement>('#guide')!
-  const audio = document.querySelector<HTMLAudioElement>('audio')!
+  const audio = document.querySelector<HTMLAudioElement>('#ambience')!
+  const warning = document.querySelector<HTMLAudioElement>('#growl')!
   const message = document.querySelector<HTMLElement>('#tip')!
   let muted = false,
     started = false
@@ -25,7 +26,10 @@ export function controls(dog: Biscuit, player: Walk) {
       audio.play().catch(() => {
         if (audio.paused) icon('sound', 'silent', 'Turn on sound')
       })
-    else audio.pause()
+    else {
+      audio.pause()
+      warning.pause()
+    }
   }
   const start = () => {
     if (!started) {
@@ -88,6 +92,11 @@ export function controls(dog: Biscuit, player: Walk) {
     muted = !audio.paused
     started = true
     sync()
+  }
+  function growl() {
+    if (muted || paused() || !warning.paused) return
+    warning.currentTime = 0
+    warning.play().catch(() => {})
   }
   function pet() {
     start()
@@ -184,5 +193,5 @@ export function controls(dog: Biscuit, player: Walk) {
     }
     if (met && dog.time > until && message.style.opacity !== '0') message.style.opacity = '0'
   }
-  return { start, heart, hint, call, fetchBall, paused, update }
+  return { start, heart, hint, call, fetchBall, growl, paused, update }
 }

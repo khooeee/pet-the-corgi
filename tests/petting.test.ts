@@ -14,7 +14,7 @@ function visit(fps = 60) {
     for (let i = 0; i < Math.round(seconds * fps); i++) dog.update(1 / fps, player)
     pose(rig, dog)
   }
-  advance(3.3)
+  advance(4)
   return { dog, rig, advance }
 }
 
@@ -155,7 +155,7 @@ test('holding a pat keeps Biscuit content until released or given another cue', 
   assert.equal(dog.sit, 1)
 })
 
-test('sensitive touches interrupt affection and turn his head away without starting a sleepy close', () => {
+test('eye and snout taps trigger a brief growl and a turn away, then the face relaxes', () => {
   for (const spot of ['eye', 'snout'] as const) {
     for (const side of [-1, 1]) {
       const { dog, rig, advance } = visit()
@@ -173,8 +173,11 @@ test('sensitive touches interrupt affection and turn his head away without start
       assert.ok(spot === 'eye' ? dog.pet.squint > 0.5 : !dog.pet.squint)
       advance(0.35)
       assert.ok(!rig.face.tongue.visible && !dog.pet.eyesClosed)
+      assert.ok(dog.pet.growl > 0.95 && rig.face.teeth.visible)
+      assert.ok(rig.face.eyes.every(({ open }) => open.visible && open.scale.y < 0.7))
       dog.stroke('ear', 0.22)
       advance(1.2)
+      assert.ok(!dog.pet.growl && !rig.face.teeth.visible)
       assert.ok(dog.pet.flinch < 0.01 && dog.pet.relaxed > 0.7 && !dog.pet.eyesClosed)
     }
   }

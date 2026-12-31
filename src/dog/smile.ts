@@ -1,6 +1,6 @@
 import { BufferAttribute, Color, Group, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three'
 import { clamp } from '../math.ts'
-import { detail } from './details.ts'
+import { detail, oval } from './details.ts'
 import { profile, surface } from './surface.ts'
 
 // The corners rise and the dark interior follows the jaw as it opens.
@@ -23,6 +23,18 @@ const open = profile([
   [0.183, 0.032, -0.125, -0.074],
   [0.192, 0.019, -0.106, -0.073],
   [0.195, 0, -0.089, -0.089],
+])
+
+// Keep the corners nearly level when the top lip draws back.
+const snarl = profile([
+  [0.058, 0, -0.049, -0.049],
+  [0.082, 0.059, -0.072, -0.058],
+  [0.103, 0.055, -0.081, -0.06],
+  [0.132, 0.045, -0.088, -0.067],
+  [0.166, 0.039, -0.095, -0.065],
+  [0.187, 0.034, -0.095, -0.064],
+  [0.194, 0.023, -0.09, -0.065],
+  [0.198, 0, -0.079, -0.079],
 ])
 
 const shape = profile([
@@ -58,8 +70,31 @@ function blend(from: BufferGeometry, ...targets: BufferGeometry[]) {
   return from
 }
 
-export function smile(parent: Group) {
-  const lips = detail(parent, blend(surface(relaxed), surface(open)), '#25191a')
+function upperTeeth(parent: Group) {
+  const teeth = new Group()
+  teeth.visible = false
+  parent.add(teeth)
+  const canine = surface(profile([
+    [0, 0, 0, 0],
+    [0.005, 0.005, -0.006, 0.006],
+    [0.012, 0.0039, -0.005, 0.004],
+    [0.019, 0.0017, -0.004, 0.001],
+    [0.022, 0, -0.003, -0.003],
+  ]), 16, 12)
+  for (const s of [-1, 1]) {
+    const tooth = detail(teeth, canine, '#d9c9b3')
+    tooth.position.set(s * 0.026, -0.066, 0.19)
+    tooth.rotation.x = Math.PI / 2
+    for (let i = 0; i < 3; i++) {
+      oval(teeth, '#c8baa9', s * (0.0035 + 0.007 * i), -0.069, 0.197 - 0.001 * i * i, 0.0036, 0.004, 0.003)
+    }
+  }
+  return teeth
+}
+
+export function smile(parent: Group, upper: Group) {
+  const teeth = upperTeeth(parent)
+  const lips = detail(parent, blend(surface(relaxed), surface(open), surface(snarl)), '#25191a')
   const geometry = blend(tongueAt(0.27, -0.085), tongueAt(0.5, -0.092), tongueAt(1, -0.094))
   const { position } = geometry.attributes
   const colors = new BufferAttribute(new Float32Array(position.count * 3), 3)
@@ -75,8 +110,12 @@ export function smile(parent: Group) {
   const tongue = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.53 }))
   parent.add(tongue)
   tongue.visible = false
-  function grin(amount: number, breath: number) {
+  function expression(amount: number, breath: number, growl: number) {
     lips.morphTargetInfluences![0] = amount
+    lips.morphTargetInfluences![1] = growl
+    upper.position.set(0, 0.007 * growl, -0.003 * growl)
+    teeth.visible = growl > 0
+    teeth.position.y = 0.024 * (1 - growl)
     // Open the jaw first, then let the tip drop and move with each breath.
     const reach = clamp((amount - 0.16) / 0.4)
     const drop = clamp((amount - 0.56) / 0.44)
@@ -85,5 +124,5 @@ export function smile(parent: Group) {
     tongue.morphTargetInfluences![1] = drop
     tongue.position.y = -0.003 * breath * drop
   }
-  return { tongue, grin }
+  return { tongue, teeth, expression }
 }

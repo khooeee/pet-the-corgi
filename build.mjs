@@ -24,6 +24,7 @@ const assets = {
   js: js.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script'),
   css,
   mp3: await data('assets/meadow.mp3', 'audio/mpeg'),
+  growl: await data('assets/growl.mp3', 'audio/mpeg'),
   biscuit: await data('assets/biscuit.png', 'image/png'),
   jpg: await data('assets/meadow.jpg', 'image/jpeg'),
 }

@@ -15,8 +15,8 @@ export class Biscuit {
   yaw = 0
   speed = 0
   turnSpeed = 0
-  readonly stride = 0.5
-  readonly walkSpeed = 1.05
+  readonly stride = 0.46
+  readonly walkSpeed = 0.66
   private readonly turnRadius = 0.24
   step = 0
   time = 0
@@ -105,7 +105,7 @@ export class Biscuit {
 
   private changePose(dt: number, ready: boolean) {
     const wanted = this.resting ? 'sploot' : this.command
-    if (this.progress === 1 && wanted === 'sploot' && this.pose !== 'sploot') {
+    if (this.progress === 1 && wanted !== 'stand' && wanted !== this.pose && this.pose !== 'sploot') {
       this.groundShift = this.pose === 'sit' ? -1 : 1
       this.pose = 'sploot'
     }
@@ -170,10 +170,10 @@ export class Biscuit {
         yaw = viewer + (ahead < 0 ? -1 : 1) * Math.max(tangent, Math.abs(ahead))
       }
     }
-    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -dt * 4, dt * 4)
+    const turn = clamp(damp(0, wrap(yaw - this.yaw), walk ? 9 : 5.5, dt), -dt * 2.8, dt * 2.8)
     this.yaw = wrap(this.yaw + turn)
     this.turnSpeed = damp(this.turnSpeed, this.progress || !dt ? 0 : turn / dt, 14, dt)
-    const pace = chase ? 1.62 : player.moving ? 1.5 : this.walkSpeed
+    const pace = chase ? 1.18 : player.moving ? 1.04 : this.walkSpeed
     const speed = walk ? Math.min(remaining * 3.4, pace) * clamp(Math.cos(yaw - this.yaw)) : 0
     this.speed = damp(this.speed, speed, 7, dt)
     const step = walk ? Math.min(remaining, this.speed * dt) : 0
