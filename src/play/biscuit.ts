@@ -33,6 +33,7 @@ export class Biscuit {
   readonly pet = new Petting()
   readonly fetch = new Fetch()
   look = 0
+  sniff = 0
   private nextSmile = 4.5
   private smileUntil = -Infinity
   private grin = 0
@@ -95,10 +96,10 @@ export class Biscuit {
     return (this.command === 'sploot' || this.command === 'roll') && this.settled
   }
 
-  pullAway(spot: 'eye' | 'snout', x: number) {
-    this.pet.pullAway(spot, x)
-    this.wait = 15
-    this.resting = false
+  growl(spot: 'eye' | 'snout') {
+    this.pet.warn(spot)
+    // Don't stand up mid-growl if the touch caught him napping.
+    this.wait = this.resting ? Math.max(this.wait, 1.2) : 15
     this.smileUntil = this.time
     this.nextSmile = Math.max(this.nextSmile, this.time + 3)
   }
@@ -119,6 +120,9 @@ export class Biscuit {
       this.nextSmile = this.smileUntil + 10 + Math.random() * 7
     }
     this.grin = clamp(this.grin + dt * (this.time < this.smileUntil ? 2.3 : -3))
+    // Keep the current sniff depth when the growl interrupts a smile or a sniff.
+    const sniff = (1 - this.smile) * Math.max(0, Math.cos(this.time * 0.71 + 1.3)) ** 12
+    this.sniff = damp(this.sniff, sniff, 24 * (1 - this.pet.flinch) ** 3, dt)
   }
 
   private changePose(dt: number, ready: boolean) {

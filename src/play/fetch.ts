@@ -137,7 +137,7 @@ export class Fetch {
       this.overview = damp(this.overview, 0, 4, dt)
     }
     // Watch the bounce, then raise the head and wait for the next throw.
-    const waiting = this.phase === 'ready' && dog.settled && !player.moving && !dog.pet.active && dog.pet.flinch < 0.05
+    const waiting = this.phase === 'ready' && dog.settled && !player.moving && !dog.pet.active
     this.glance = damp(this.glance, this.phase === 'drop' ? 1 : 0, 8, dt)
     this.attention = clamp(this.attention + dt * (waiting ? 1.6 : -4))
     this.anticipation = damp(this.anticipation, this.aiming || waiting ? 1 : 0, 8, dt)

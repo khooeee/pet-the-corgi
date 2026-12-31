@@ -183,30 +183,65 @@ test('holding a pat keeps Biscuit content until released or given another cue', 
   assert.equal(dog.sit, 1)
 })
 
-test('eye and snout taps trigger a brief growl and a turn away, then the face relaxes', () => {
+test('eye and snout taps interrupt a scratch with a brief growl, then the face relaxes', () => {
   for (const spot of ['eye', 'snout'] as const) {
-    for (const side of [-1, 1]) {
-      const { dog, rig, advance } = visit()
-      dog.call('sploot')
-      advance(1)
-      for (let i = 0; i < 11; i++) dog.stroke('back', 0.22)
-      dog.pet.held = true
-      advance(0.6)
-      const start = rig.face.node.position.clone()
-      dog.pullAway(spot, side * 0.04)
-      advance(0.13)
-      assert.ok(!dog.pet.active && !dog.pet.held && dog.pet.turn * side < 0)
-      const forward = new Vector3(0, 0, 1).applyQuaternion(rig.face.node.quaternion)
-      assert.ok(start.sub(rig.face.node.position).dot(forward) > 0.02)
-      assert.ok(spot === 'eye' ? dog.pet.squint > 0.5 : !dog.pet.squint)
-      advance(0.35)
-      assert.ok(!rig.face.tongue.visible && !dog.pet.eyesClosed)
-      assert.ok(dog.pet.growl > 0.95 && rig.face.teeth.visible)
-      assert.ok(rig.face.eyes.every(({ open }) => open.visible && open.scale.y < 0.7))
-      dog.stroke('ear', 0.22)
-      advance(1.2)
-      assert.ok(!dog.pet.growl && !rig.face.teeth.visible)
-      assert.ok(dog.pet.flinch < 0.01 && dog.pet.relaxed > 0.7 && !dog.pet.eyesClosed)
+    const { dog, rig, advance } = visit()
+    dog.call('sploot')
+    advance(1)
+    for (let i = 0; i < 11; i++) dog.stroke('back', 0.22)
+    dog.pet.held = true
+    advance(0.6)
+    const tilt = rig.face.node.quaternion.clone()
+    dog.growl(spot)
+    advance(0.13)
+    assert.ok(!dog.pet.active && !dog.pet.held)
+    assert.ok(tilt.angleTo(rig.face.node.quaternion) < 0.04)
+    assert.ok(spot === 'eye' ? dog.pet.squint > 0.5 : !dog.pet.squint)
+    advance(0.35)
+    assert.ok(!rig.face.tongue.visible && !dog.pet.eyesClosed)
+    assert.ok(dog.pet.growl > 0.95 && rig.face.teeth.visible)
+    assert.ok(rig.face.eyes.every(({ open }) => open.visible && open.scale.y < 0.7))
+    dog.stroke('ear', 0.22)
+    advance(1.2)
+    assert.ok(!dog.pet.growl && !rig.face.teeth.visible)
+    assert.ok(dog.pet.flinch < 0.01 && dog.pet.relaxed > 0.7 && !dog.pet.eyesClosed)
+  }
+})
+
+test('growling keeps the current head pose, including during a nap', () => {
+  for (const command of ['stand', 'sit', 'sploot', 'roll', 'nap'] as const) {
+    const { dog, rig, advance } = visit()
+    if (command === 'nap') {
+      advance(13.7)
+      assert.ok(dog.resting && dog.sploot === 1)
+    } else {
+      dog.call(command)
+      advance(1.5)
     }
+    const head = rig.face.node
+    const start = head.getWorldPosition(new Vector3())
+    const facing = head.getWorldDirection(new Vector3())
+    dog.growl('snout')
+    for (let i = 0; i < 33; i++) {
+      advance(1 / 60)
+      // Allow breathing and idle motion, but no recoil, dip or turn away.
+      assert.ok(head.getWorldPosition(new Vector3()).distanceTo(start) < 0.006)
+      assert.ok(head.getWorldDirection(new Vector3()).angleTo(facing) < 0.05)
+    }
+    assert.ok(rig.face.teeth.visible && rig.face.eyes.every(({ open }) => open.visible))
+  }
+})
+
+test('a growl does not start or interrupt a sniff as the smile fades', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  for (const time of [6.4, 7.1]) {
+    const { dog, rig, advance } = visit()
+    advance(time - dog.time)
+    const head = rig.face.node
+    const start = head.position.y
+    assert.ok(time < 7 ? dog.smile > 0.95 : dog.sniff > 0.9)
+    dog.growl('snout')
+    advance(0.5)
+    assert.ok(Math.abs(head.position.y - start) < 0.005)
   }
 })

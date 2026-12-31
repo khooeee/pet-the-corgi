@@ -174,6 +174,9 @@ test('Biscuit follows the drop, then looks up at the player until the next throw
       return rig.tail.rotation.y
     })
     assert.ok(Math.min(...wag) < -0.3 && Math.max(...wag) > 0.3)
+    dog.growl('eye')
+    advance(20)
+    assert.ok(rig.face.teeth.visible && gaze().angleTo(toPlayer) < 0.03)
     assert.ok(dog.fetch.ball.equals(ball))
     dog.aimFetch(player)
     advance(30)

@@ -35,7 +35,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const wiggle = pet.rump * (1 - run) * (1 - flinch)
   const beat = t * 10.8 + 0.25 * Math.sin(t * 3.2)
   const swing = (0.076 + 0.05 * upright) * wiggle * Math.sin(beat)
-  const sleepy = rest * (0.96 + 0.04 * breath)
+  const sleepy = rest * (0.96 + 0.04 * breath) * (1 - flinch)
   root.position.set(dog.x, 0, dog.z)
   root.rotation.y = dog.yaw
   root.translateX(-travel)
@@ -106,15 +106,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const curious =
     (1 - rest) * (0.031 * Math.sin(t * 1.17) + 0.108 * Math.pow(Math.max(0, Math.sin(t * 0.83)), 4))
   const nuzzle = relaxed * (1 - roll) * (1 - hold)
-  const sniff =
-    upright *
-    (dog.fetch.active ? 0 : 1 - expectant) *
-    (1 - smile) *
-    (1 - flinch) *
-    (1 - rest) *
-    (1 - relaxed) *
-    (1 - run) *
-    Math.pow(Math.max(0, Math.cos(t * 0.71 + 1.3)), 12)
+  const sniff = dog.fetch.active ? 0 : dog.sniff * upright * (1 - expectant) * (1 - rest) * (1 - relaxed) * (1 - run)
   // Extend the neck along the spine as the cheek comes down to the grass.
   face.node.position.x = 0.043 * side ** 2 - 0.025 * roll
   const lower = 0.03 * sploot + 0.038 * rest + 0.055 * fore + 0.131 * roll + 0.03 * sprint * (1 - bend) - 0.016 * anticipation
@@ -151,10 +143,6 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     gaze.set(-elevation + 0.009 * breath, yaw, tilt, 'YXZ')
     face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), expectant)
   }
-  // Draw back along the muzzle. Leave room for the lower ear against the grass.
-  face.node.rotateY(0.34 * pet.turn * (1 - 0.8 * roll))
-  face.node.rotateX(0.07 * flinch * (1 - roll))
-  face.node.translateZ(-0.036 * flinch)
   const blink = clamp(1 - Math.abs(((t + 0.45 * Math.sin(t * 1.03)) % 3.87) - 3.69) * 10)
   const idleBlink = pet.active || flinch > 0.01 ? 0 : blink * (1 - Math.max(relaxed, pet.eyesClosed)) ** 4
   const close = Math.max(idleBlink, sleepy, pet.eyesClosed, pet.squint)

@@ -40,15 +40,15 @@ export function pointer(
   }
   const pet = (hit: Hit, x: number, y: number, gesture: 'pat' | 'drag', dx = 0, dy = 0) => {
     const { point, zone } = hit
-    const cheek = rig.face.node.worldToLocal(local.copy(point)).x
     if (zone === 'eye' || zone === 'snout') {
-      dog.pullAway(zone, cheek)
+      dog.growl(zone)
       ui.growl()
       ui.hint(zone === 'eye' ? 'Mind his eyes' : 'Skip the snout')
-      // A retreat can move a cheek under the pointer. Wait for a new stroke.
+      // End the stroke so the same drag can't trigger another warning.
       drag = undefined
       return
     }
+    const cheek = rig.face.node.worldToLocal(local.copy(point)).x
     const amount = gesture === 'pat' ? 0.22 : Math.min(0.22, Math.hypot(dx, dy) * 0.003)
     dog.stroke(zone, amount, -clamp(cheek / 0.09, -1, 1), gesture)
     dog.pet.held = true
