@@ -17,6 +17,9 @@ export class Petting {
   private guardTime = 0
   private tension = 0
   private blinkTime = 0
+  private blinkSide = 0
+  private tagVelocity = 0
+  tagSwing = 0
   flinch = 0
   squint = 0
   held = false
@@ -48,9 +51,18 @@ export class Petting {
     this.patTimeLeft = this.pats === patsToClose ? closeSeconds + 1 : patWindow
   }
 
-  blink() {
+  blink(x: number) {
     this.release()
-    this.blinkTime = 0.17
+    this.blinkSide = Math.sign(x)
+    this.blinkTime = 0.2
+  }
+
+  wink(side: number) {
+    return side === this.blinkSide ? this.squint : 0
+  }
+
+  tapTag(x: number) {
+    this.tagVelocity = clamp(this.tagVelocity + (x < 0 ? 6 : -6), -8, 8)
   }
 
   warn() {
@@ -79,7 +91,14 @@ export class Petting {
     this.tension = clamp(this.tension + dt * (guarding ? 5 : -1.8))
     this.flinch = damp(this.flinch, guarding ? 1 : 0, guarding ? 12 : 5, dt)
     this.blinkTime = Math.max(0, this.blinkTime - dt)
-    this.squint = damp(this.squint, this.blinkTime ? 0.8 : 0, 18, dt)
+    this.squint = damp(this.squint, this.blinkTime ? 1 : 0, 22, dt)
+
+    // Damped pendulum, rotated about the collar loop. A second tap adds
+    // momentum without snapping the tag back to its starting position.
+    const decay = Math.exp(-3.9 * dt), angle = 17 * dt
+    const x = this.tagSwing, v = this.tagVelocity / 17
+    this.tagSwing = decay * (x * Math.cos(angle) + v * Math.sin(angle))
+    this.tagVelocity = 17 * decay * (v * Math.cos(angle) - x * Math.sin(angle))
 
     // A held press can sustain closed eyes, but only separate pats count.
     if (!this.held || this.pats < patsToClose) this.patTimeLeft = Math.max(0, this.patTimeLeft - dt)

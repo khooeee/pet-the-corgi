@@ -20,9 +20,10 @@ export function pointer(
   const ndc = new Vector2(),
     local = new Vector3(),
     sweep = new Vector3()
-  type Hit = { point: Vector3; node: Object3D; zone: Zone | 'eye' | 'nose' | 'mouth' }
-  const sensitive = (zone: Hit['zone']): zone is 'eye' | 'nose' | 'mouth' =>
-    zone === 'eye' || zone === 'nose' || zone === 'mouth'
+  type Detail = 'eye' | 'nose' | 'mouth' | 'tag'
+  type Hit = { point: Vector3; node: Object3D; zone: Zone | Detail }
+  const detail = (zone: Hit['zone']): zone is Detail =>
+    zone === 'eye' || zone === 'nose' || zone === 'mouth' || zone === 'tag'
   let drag: { id: number; x: number; y: number; travel: number; petting?: boolean; far?: boolean } | undefined
   let lastHeart = -1
   const aim = aimGesture(player, dog, ui.aim.pointAt)
@@ -46,15 +47,18 @@ export function pointer(
   }
   const pet = (hit: Hit, x: number, y: number, gesture: 'pat' | 'drag', dx = 0, dy = 0) => {
     const { point, zone } = hit
-    if (sensitive(zone)) {
-      if (zone === 'eye') {
-        dog.pet.blink()
+    if (detail(zone)) {
+      if (zone === 'tag') {
+        if (gesture === 'drag') return
+        dog.pet.tapTag(rig.tag.worldToLocal(local.copy(point)).x)
+      } else if (zone === 'eye') {
+        dog.pet.blink(rig.face.node.worldToLocal(local.copy(point)).x)
       } else {
         dog.growl()
         ui.growl()
         ui.hint(zone === 'nose' ? 'Mind his nose' : 'Mind his mouth')
       }
-      // End the stroke so the same drag can't trigger another warning.
+      // One reaction per press, not one on every move.
       drag = undefined
       return
     }
@@ -70,6 +74,8 @@ export function pointer(
       belly: 'Belly rubs',
       back: 'Back scratches',
       rump: 'Wiggle time',
+      leg: 'Leg rubs',
+      paw: 'Paw rubs',
     }
     ui.hint(hints[zone])
     if (dog.time - lastHeart > 0.55) {
@@ -94,7 +100,7 @@ export function pointer(
     }
     drag = { id: e.pointerId, x, y, travel: 0 }
     if (hit) {
-      if (distance(player, dog) > 1.94 && !sensitive(hit.zone)) {
+      if (distance(player, dog) > 1.94 && !detail(hit.zone)) {
         drag.far = true
         rig.coat.ruffles.touch(hit.node, hit.point, dog.time)
       } else {

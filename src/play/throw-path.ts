@@ -12,6 +12,7 @@ export class ThrowPath {
   private up = new Vector3()
   private ahead = 0
   side = 0
+  nearEdge = false
   readonly start = new Vector3()
   readonly landing = new Vector3()
   readonly radius = 0.049
@@ -31,6 +32,7 @@ export class ThrowPath {
   prepare(player: Walker) {
     this.ahead = 4.5
     this.side = -0.6
+    this.nearEdge = false
     this.moveWith(player)
   }
 
@@ -42,6 +44,8 @@ export class ThrowPath {
   }
 
   aim(camera: Camera, cursor: Vector2, player: Walker) {
+    // Allow extra room for a wide skid on narrow screens.
+    this.nearEdge = Math.abs(cursor.x) + 0.13 * camera.projectionMatrix.elements[0] > 0.68
     this.ray.setFromCamera(cursor, camera)
     const { origin, direction } = this.ray.ray
     // Cut the grass with the vertical plane through this column of pixels.

@@ -82,15 +82,21 @@ export class Biscuit {
     this.arriving = true
   }
 
+  nap() {
+    this.resting = true
+    this.arriving = false
+    this.wait = 60 + Math.random() * 60
+  }
+
   aimFetch(player: Walker) {
-    this.prepare('stand')
+    if (!this.resting) this.prepare('stand')
     this.arriving = false
     this.fetch.aim(player)
   }
 
   throwBall() {
     if (!this.fetch.aiming) return
-    this.arriving = true
+    this.arriving = !this.resting
     this.fetch.throw(this)
   }
 
@@ -158,13 +164,15 @@ export class Biscuit {
     if (!this.pet.held) this.wait -= dt
     const near = distance(this, player)
     const outOfReach = !this.arriving && (near > 2.1 || near < 0.86)
-    if (!this.fetch.active && (outOfReach || (this.command !== 'stand' && player.moving))) this.call()
+    if (!this.resting && !this.fetch.active && (outOfReach || (this.command !== 'stand' && player.moving))) this.call()
     this.fetch.update(dt, this, player)
-    if (this.fetch.active) this.wait = 15
-    if (this.wait <= 0 && this.command === 'stand' && !this.arriving) {
-      this.resting = !this.resting
-      this.wait = this.resting ? 6 : 18
-    }
+    if (this.resting) {
+      if (this.wait <= 0) {
+        this.resting = false
+        this.wait = 18
+      }
+    } else if (this.fetch.active) this.wait = 15
+    else if (this.wait <= 0 && this.command === 'stand' && !this.arriving) this.nap()
     this.rest = damp(this.rest, this.resting ? 1 : 0, 4, dt)
     const { skid } = this.fetch
     const previousYaw = this.yaw
@@ -177,7 +185,7 @@ export class Biscuit {
     const turn = this.progress ? 0 : wrap(this.yaw - previousYaw)
     this.step += Math.hypot(step, this.turnRadius * turn) * (1 - (skid?.brace ?? 0)) / this.stride
     this.expression(dt)
-    if (!this.fetch.aiming && distance(this, player) < 0.73) {
+    if (!this.resting && !this.fetch.aiming && distance(this, player) < 0.73) {
       const a = Math.atan2(this.x - player.x, this.z - player.z)
       this.x = player.x + 0.73 * Math.sin(a)
       this.z = player.z + 0.73 * Math.cos(a)
@@ -185,6 +193,12 @@ export class Biscuit {
   }
 
   private steer(dt: number, player: Walker, near: number) {
+    if (this.resting) {
+      this.changePose(dt, true)
+      this.speed = this.turnSpeed = 0
+      this.look = damp(this.look, 0, 4, dt)
+      return 0
+    }
     const forward = 1.29
     const side = 0.15
     const chase = this.fetch.outbound

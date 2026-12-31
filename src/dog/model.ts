@@ -73,7 +73,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
   shin.scale.set(0.94, 1, 1.05)
   shin.add(foot)
   hip.scale.set(front ? 0.86 : 1.06, 1, front ? 0.96 : 1.2)
-  pelt(hip, coat, front ? upperArm : thigh, fluffy.legs, 'back', 72000)
+  pelt(hip, coat, front ? upperArm : thigh, fluffy.legs, 'leg', 72000)
   pelt(
     shin,
     coat,
@@ -82,7 +82,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
       c.set(1, 0, 0, 0.94)
       h.set(0, -1, -0.2).setLength(0.008)
     },
-    'back',
+    'leg',
     46000,
   )
   pelt(
@@ -93,7 +93,7 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
       c.set(1, 0, 0, 0.94)
       h.set(0, -0.3, 0.74).setLength(0.007)
     },
-    'back',
+    'paw',
     48000,
   )
   oval(foot, '#59362e', 0, -0.013, 0.009, 0.026, 0.006, 0.02)
@@ -101,6 +101,8 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
     oval(foot, '#523534', i * 0.021, -0.012, 0.049 - Math.abs(i) * 0.006, 0.009, 0.005, 0.012)
     oval(foot, '#c5b9a5', i * 0.019, 0.003, 0.071 - Math.abs(i) * 0.003, 0.007, 0.007, 0.012)
   }
+  // The toe pads and claws are separate from the furry paw.
+  for (const part of foot.children) part.userData.zone = 'paw'
   return { hip, shin, foot, s, front, stagger, anchor: hip.position.clone() }
 }
 

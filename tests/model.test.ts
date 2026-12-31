@@ -110,6 +110,32 @@ test('Biscuit accepts strokes on the soft cheek outline', () => {
   }
 })
 
+test('legs, paws and the name tag have their own touch targets, even near the belly', () => {
+  const rig = model(), dog = new Biscuit(), player = new Walk(), view = viewpoint()
+  view.resize(390, 844)
+  const ray = new Raycaster()
+  function pick(point: Vector3) {
+    point.project(view.camera)
+    ray.setFromCamera(new Vector2(point.x, point.y), view.camera)
+    return ray.intersectObject(rig.root)[0]?.object.userData.zone
+  }
+  for (const command of ['stand', 'roll'] as const) {
+    dog.call(command)
+    for (let i = 0; i < 240; i++) dog.update(1 / 60, player)
+    pose(rig, dog)
+    rig.root.updateMatrixWorld()
+    view.update(player, dog)
+    if (command === 'stand') assert.equal(pick(rig.tag.localToWorld(new Vector3(0, -0.031, 0.016))), 'tag')
+    for (const { hip, shin, foot } of rig.legs) {
+      const upper = command === 'roll'
+      const leg = (upper ? hip : shin).localToWorld(new Vector3(0, upper ? -0.109 : -0.071, 0))
+      assert.equal(pick(leg), 'leg')
+      assert.equal(pick(foot.localToWorld(new Vector3(0, 0, 0.044))), 'paw')
+      assert.equal(pick(foot.localToWorld(new Vector3(0, -0.013, 0.009))), 'paw')
+    }
+  }
+})
+
 test('only the nose leather and mouth interior are sensitive, not the surrounding fur', () => {
   const rig = model(), dog = new Biscuit(), player = new Walk(), view = viewpoint()
   view.resize(390, 844)
