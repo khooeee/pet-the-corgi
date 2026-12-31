@@ -12,7 +12,7 @@ Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs off
 | --- | --- | --- |
 | Walk | Tap the ground | WASD or up and down |
 | Look around | Drag the scenery | Left and right |
-| Pet | Stroke Biscuit | P |
+| Pet | Tap, hold or stroke Biscuit | P |
 | Call Biscuit | Call Biscuit or tap Biscuit in the distance | C |
 | Ask Biscuit to sit or stand | Sit down or Stand up | Space |
 | Invite a belly rub | Roll over | R |

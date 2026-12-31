@@ -225,8 +225,11 @@ test('a scratch brings out a rounded tongue briefly and rolling tucks it away', 
   assert.ok(!tongue.visible)
   dog.stroke('ear', 0.6)
   advance(6)
-  assert.ok(!tongue.visible && jaw.rotation.x > 0.05)
-  advance(30)
+  const start = jaw.rotation.x
+  assert.ok(!tongue.visible && start < 0.05)
+  advance(14)
+  assert.ok(!tongue.visible && jaw.rotation.x > start + 0.02)
+  advance(20)
   assert.ok(tongue.visible && jaw.rotation.x > 0.22)
   const tip = tongue.getVertexPosition(tongue.geometry.attributes.position.count - 1, new Vector3())
   assert.ok(tip.y < -0.14 && tip.z > 0.2)
