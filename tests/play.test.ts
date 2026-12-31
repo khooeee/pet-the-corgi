@@ -207,7 +207,8 @@ test('idle smiles are brief and spaced apart, with a relaxed mouth during naps',
   let smiling = 0,
     smiles = 0,
     lastSmile = -Infinity
-  for (let i = 0; i < 60 * 60; i++) {
+  // Stay through even the longest nap to observe the next smile.
+  for (let i = 0; i < 150 * 60; i++) {
     const before = dog.smile
     advance(1)
     if (!before && dog.smile) {

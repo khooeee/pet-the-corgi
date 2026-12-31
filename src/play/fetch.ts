@@ -1,7 +1,8 @@
 import { MathUtils, Vector3 } from 'three'
 import { clamp, damp, wrap } from '../math.ts'
 import type { Biscuit, Walker } from './biscuit.ts'
-import { Skid } from './skid.ts'
+import { Overrun } from './overrun.ts'
+import type { Skid } from './skid.ts'
 import { ThrowPath } from './throw-path.ts'
 
 const { smoothstep } = MathUtils
@@ -10,8 +11,7 @@ const sprintRange = 5.2
 const biteTime = 0.09
 const muzzleReach = 0.4
 const lastStep = 0.05
-const slideStart = 0.78
-type Phase = 'idle' | 'aim' | 'chase' | 'recover' | 'pickup' | 'return' | 'offer' | 'drop' | 'ready'
+type Phase = 'idle' | 'aim' | 'loose' | 'chase' | 'recover' | 'pickup' | 'return' | 'offer' | 'drop' | 'ready'
 
 export class Fetch {
   phase: Phase = 'idle'
@@ -21,9 +21,11 @@ export class Fetch {
   readonly ball = new Vector3()
   readonly goal = new Vector3()
   private dropStart = new Vector3()
+  private rollOut = new Vector3()
   private elapsed = 0
-  private pastBall = false
-  private chasePace = 0
+  private overrun?: Overrun
+  private deliveries = 0
+  private lastDrop = -Infinity
   skid?: Skid
   private replay = false
   private attention = 0
@@ -52,7 +54,7 @@ export class Fetch {
 
   get pace() {
     if (this.path.range <= walkLimit) return 0
-    if (this.phase === 'chase') return this.chasePace
+    if (this.phase === 'chase') return this.overrun?.pace ?? (this.path.range >= sprintRange ? 2.65 : 1.35)
     if (this.phase === 'return') return 1.16
     return 0
   }
@@ -64,7 +66,7 @@ export class Fetch {
   get tracking() {
     // Follow the ball through the slide, then let the jaw lead the final reach.
     if (this.phase === 'recover') return 1 - smoothstep(this.bend, 0.66, 0.98)
-    if (!this.pastBall || this.phase !== 'chase') return 0
+    if (!this.overrun || this.phase !== 'chase') return 0
     // If he started near the landing spot the lob can pass behind his head.
     // Pick it up on the bounce rather than twisting around to follow it.
     return smoothstep(this.elapsed / this.path.flight, 1.16, 1.52)
@@ -72,7 +74,7 @@ export class Fetch {
 
   approachSpeed(pace: number) {
     // A late brake still leaves enough momentum to slide past the ball.
-    return MathUtils.lerp(pace, this.pastBall ? 1.42 : 0.2, this.braking)
+    return MathUtils.lerp(pace, this.overrun ? 1.42 : 0.2, this.braking)
   }
 
   get grip() {
@@ -89,6 +91,7 @@ export class Fetch {
     this.phase = phase
     this.elapsed = 0
     this.skid = undefined
+    this.overrun = undefined
     this.braking = 0
   }
 
@@ -108,30 +111,24 @@ export class Fetch {
 
   throw(dog: Biscuit) {
     if (!this.aiming) return
-    const runway = Math.hypot(this.landing.x - dog.x, this.landing.z - dog.z)
-    const sprint = this.path.range >= sprintRange
-    this.pastBall = sprint && runway >= 3 && Math.random() < 0.2
-    this.chasePace = sprint ? 2.65 : 1.35
-    // A player can walk away while aiming. If Biscuit has a head start,
-    // time his run so the bouncing ball doesn't pass under him mid-slide.
-    if (this.pastBall) {
-      const runTime = this.path.duration - 0.15 // allow for acceleration
-      this.chasePace = Math.min(this.chasePace, (runway - slideStart) / runTime)
-    }
-    this.approach(Math.atan2(this.landing.x - dog.x, this.landing.z - dog.z))
     this.ball.copy(this.path.start)
     this.spin = 0
+    // Decide at release: waking up mid-flight never queues a delayed chase.
+    if (dog.resting) return this.enter('loose')
     this.enter('chase')
+    if (dog.time - this.lastDrop > 15) this.deliveries = 0
+    const dx = this.landing.x - dog.x, dz = this.landing.z - dog.z
+    const runway = Math.hypot(dx, dz)
+    if (this.path.range >= sprintRange && runway >= 3 && Math.random() < 0.2) {
+      this.overrun = new Overrun(dog, runway)
+    } else this.approach(Math.atan2(dx, dz))
   }
 
   private approach(angle: number) {
     // Aim the chest short of the ball so his nose meets it when he dips.
-    // Leave room beside the ball for the front paws to slide past it.
-    const forward = this.pastBall ? 0.98 : -muzzleReach
-    const side = this.pastBall ? (this.path.side < 0 ? -0.6 : 0.6) : 0
     this.goal.copy(this.landing)
-    this.goal.x += forward * Math.sin(angle) + side * Math.cos(angle)
-    this.goal.z += forward * Math.cos(angle) - side * Math.sin(angle)
+    this.goal.x -= muzzleReach * Math.sin(angle)
+    this.goal.z -= muzzleReach * Math.cos(angle)
   }
 
   private approachBall(dt: number, dog: Biscuit) {
@@ -142,28 +139,25 @@ export class Fetch {
     // After curving around the player, line up with the ball from the new heading.
     // Keep the original step-back target if he started too close to reach down.
     const distance = Math.hypot(dx, dz)
-    if (!this.pastBall && angle < 0.8 && distance > muzzleReach + lastStep) this.approach(facing)
+    if (this.overrun) this.skid = this.overrun.steer(dog, this.goal)
+    else if (angle < 0.8 && distance > muzzleReach + lastStep) this.approach(facing)
     const remaining = Math.hypot(this.goal.x - dog.x, this.goal.z - dog.z)
     const flight = this.phase === 'chase' ? this.path.duration - this.elapsed : 0
     const pace = this.pace || dog.walkSpeed
     const stoppingDistance = 0.58 * pace - 0.1
     const lead = stoppingDistance + 0.34
-    const gap = this.pastBall ? distance - muzzleReach : remaining
-    this.braking = this.pastBall ? 1 - smoothstep(gap, 0, lead) : clamp(1 - gap / stoppingDistance) ** 1.23
+    const gap = this.overrun ? distance - muzzleReach : remaining
+    this.braking = this.overrun ? 1 - smoothstep(gap, 0, lead) : clamp(1 - gap / stoppingDistance) ** 1.23
     // Lower the shoulders over the whole braking distance. Stay low on a miss
     // without closing the jaw until he comes back in line with the ball.
     const reach = 1 - clamp((gap - lastStep) / lead) ** 0.78
     const ready = 1 - clamp(flight / 0.7)
-    const aligned = this.pastBall ? 0.61 : 1 - smoothstep(angle, 0.1, 0.8)
+    const aligned = this.overrun ? 0.61 : 1 - smoothstep(angle, 0.1, 0.8)
     const target = Math.min(reach, ready, aligned)
     // Don't bob back up between the slide and the shorter recovery steps.
     const lift = this.phase === 'recover' ? 0 : -dt * 1.6
     this.reach += clamp(target - this.reach, lift, dt * 1.6)
-    if (this.pastBall) {
-      const ahead = dx * Math.sin(dog.yaw) + dz * Math.cos(dog.yaw)
-      if (ahead < slideStart && remaining < 2) this.skid = new Skid(dog, this.landing)
-      return
-    }
+    if (this.overrun) return
     // Allow the last few centimetres of travel to carry the jaw over the ball.
     if (remaining < lastStep && flight <= 0 && angle < 0.1 && this.bend > 0.96) this.enter('pickup')
   }
@@ -180,7 +174,7 @@ export class Fetch {
     const waiting = this.phase === 'ready' && dog.settled && !player.moving && !dog.pet.active
     this.glance = damp(this.glance, this.phase === 'drop' ? 1 : 0, 8, dt)
     this.attention = clamp(this.attention + dt * (waiting ? 1.6 : -4))
-    this.anticipation = damp(this.anticipation, this.aiming || waiting ? 1 : 0, 8, dt)
+    this.anticipation = damp(this.anticipation, (this.aiming && !dog.resting) || waiting ? 1 : 0, 8, dt)
     // Lift as he starts the return turn, not before it. Ease out on cancellation too.
     if (!this.outbound) this.reach = Math.max(0, this.reach - dt / 0.4)
     if (!this.active || this.aiming) return
@@ -190,25 +184,22 @@ export class Fetch {
     }
     this.elapsed += dt
     const t = this.elapsed
+    if (this.phase === 'loose' || this.phase === 'chase') {
+      this.spin = -this.path.sample(t, this.ball) * this.path.range * 4
+    }
     switch (this.phase) {
-      case 'chase':
-      case 'recover': {
-        if (this.phase === 'chase') {
-          const travel = this.path.sample(t, this.ball)
-          this.spin = -travel * this.path.range * 4
-          if (this.skid) {
-            if (this.skid.done) {
-              this.pastBall = false
-              this.approach(dog.yaw)
-              this.enter('recover')
-              dog.arriving = true
-            }
-            break
-          }
-        }
-        this.approachBall(dt, dog)
+      case 'loose':
+        if (t >= this.path.duration) this.enter('ready')
         break
-      }
+      case 'chase':
+      case 'recover':
+        if (!this.skid) this.approachBall(dt, dog)
+        else if (this.skid.done) {
+          this.approach(dog.yaw)
+          this.enter('recover')
+          dog.arriving = true
+        }
+        break
       case 'pickup':
         this.reach = Math.min(1, this.reach + dt * 3)
         if (t >= biteTime) {
@@ -222,6 +213,8 @@ export class Fetch {
       case 'offer':
         if (t >= 0.9) {
           this.dropStart.copy(this.ball)
+          // Roll just clear of the paw he stretches forward for a nap.
+          this.rollOut.set(Math.cos(dog.yaw), 0, -Math.sin(dog.yaw)).multiplyScalar(0.14)
           this.enter('drop')
         }
         break
@@ -229,8 +222,18 @@ export class Fetch {
         const height = Math.max(0, this.dropStart.y - this.radius)
         const impact = Math.sqrt(height / 4.905)
         const bounce = Math.max(0, t - impact)
+        const roll = smoothstep(t, 0, impact + 0.14)
+        this.ball.copy(this.dropStart).addScaledVector(this.rollOut, roll)
+        this.spin = -roll * 0.14 / this.radius
         this.ball.y = this.radius + Math.max(0, height - 4.905 * t * t, 4.905 * bounce * (0.14 - bounce))
-        if (t >= impact + 0.14) this.enter('ready')
+        if (t >= impact + 0.14) {
+          this.enter('ready')
+          this.lastDrop = dog.time
+          if (++this.deliveries === 5) {
+            this.deliveries = 0
+            dog.nap()
+          }
+        }
         break
       }
     }

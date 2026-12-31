@@ -183,16 +183,41 @@ test('holding a pat keeps Biscuit content until released or given another cue', 
   assert.equal(dog.sit, 1)
 })
 
-test('touching an eye makes Biscuit blink without growling', () => {
+test('only the touched eye closes, then reopens without a growl', () => {
   const { dog, rig, advance } = visit()
-  dog.stroke('head', 0.22)
-  dog.pet.held = true
-  dog.pet.blink()
-  advance(0.13)
-  assert.ok(!dog.pet.held && dog.pet.squint > 0.5)
-  assert.ok(!dog.pet.growl && !rig.face.teeth.visible && !dog.pet.flinch)
-  advance(0.4)
-  assert.ok(dog.pet.squint < 0.01 && !dog.pet.growl)
+  for (const side of [-1, 1]) {
+    dog.stroke('head', 0.22)
+    dog.pet.held = true
+    dog.pet.blink(side * 0.054)
+    advance(0.13)
+    for (const { open, closed, s } of rig.face.eyes) {
+      assert.equal(closed.visible, s === side)
+      assert.equal(open.visible, s !== side)
+    }
+    assert.ok(!dog.pet.held && !dog.pet.growl && !rig.face.teeth.visible && !dog.pet.flinch)
+    advance(0.4)
+    assert.ok(rig.face.eyes.every(({ open }) => open.visible) && !dog.pet.growl)
+  }
+})
+
+test('a tap swings the tag gently from its loop without starting a scratch', () => {
+  for (const fps of [20, 60, 120]) {
+    const { dog, rig, advance } = visit(fps)
+    advance(1) // Finish turning to the player before measuring the swing.
+    const { tag } = rig
+    const pivot = tag.position.clone(), rest = tag.rotation.z
+    dog.pet.tapTag(-0.01)
+    advance(0.1)
+    const first = tag.rotation.z - rest
+    assert.ok(first > 0.18 && first < 0.3 && tag.position.equals(pivot))
+    advance(0.17)
+    assert.ok(tag.rotation.z < rest && rest - tag.rotation.z < first)
+    advance(1.4)
+    assert.ok(Math.abs(tag.rotation.z - rest) < 0.001 && !dog.pet.active)
+    dog.pet.tapTag(0.01)
+    advance(0.1)
+    assert.ok(tag.rotation.z < rest - 0.18)
+  }
 })
 
 test('a nose or mouth tap interrupts a scratch with a brief growl, then the face relaxes', () => {

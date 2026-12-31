@@ -3,7 +3,7 @@ import { surface, type Shape } from './surface.ts'
 import { groom, type Brush } from './groom.ts'
 import type { Coat } from './coat.ts'
 
-export type Zone = 'head' | 'ear' | 'back' | 'rump' | 'belly'
+export type Zone = 'head' | 'ear' | 'back' | 'rump' | 'belly' | 'leg' | 'paw'
 const cache = new Map<Shape, ReturnType<typeof groom>>()
 
 export function pelt(parent: Group, coat: Coat, shape: Shape, brush: Brush, zone: Zone, density = 108000) {

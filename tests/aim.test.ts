@@ -171,7 +171,8 @@ test('distance sets the gait and only a long sprint can overshoot, turn back and
   ] as const) {
     const { game, player, camera, dog, advance } = setup()
     game.path.aim(camera, new Vector2(0, y), player)
-    const rng = t.mock.method(Math, 'random', () => roll)
+    const rolls = [roll, 0.8]
+    const rng = t.mock.method(Math, 'random', () => rolls.shift() ?? 0.5)
     dog.throwBall()
     rng.mock.restore()
     let peak = 0, sprint = 0, trot = 0, passed = false, recovered = false, pickedUp = false

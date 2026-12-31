@@ -30,6 +30,6 @@ export function collar(body: Group) {
   oval(tag, '#906332', 0, -0.031, 0.014, 0.015, 0.018, 0.003, 0.3)
   oval(tag, '#deb16a', 0, -0.031, 0.016, 0.013, 0.016, 0.002, 0.27)
   oval(tag, '#604525', 0, -0.02, 0.018, 0.002, 0.002, 0.001)
-  for (const part of tag.children) part.userData.zone = 'back'
+  for (const part of tag.children) part.userData.zone = 'tag'
   return tag
 }

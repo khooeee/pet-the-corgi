@@ -65,7 +65,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const swish = (1 - relaxed) * Math.sin(t * 10.8 + 2 * Math.sin(t * 2.3)) + relaxed * Math.sin(5.4 * t)
   tail.rotation.y = (1 - 0.8 * sit) * wag * swish + 0.62 * wiggle * Math.sin(beat - 0.55) - 0.5 * bank
   tail.rotation.x = 0.18 + 0.18 * wag * Math.cos(t * 9) * (1 - 0.7 * relaxed)
-  rig.tag.rotation.z = -0.14 - 0.22 * run * Math.sin(step) - 0.19 * roll + 0.035 * relaxed * Math.sin(4 * t)
+  rig.tag.rotation.z = -0.14 - 0.22 * run * Math.sin(step) - 0.19 * roll + 0.035 * relaxed * Math.sin(4 * t) + pet.tagSwing
   rig.tag.rotation.x = -0.28 + haunch - 0.18 * run * Math.sin(2 * step)
   // Reach back at the hip before pointing the toes to keep them skimming the grass.
   const reach = sploot + 0.8 * sploot ** 2 * (1 - sploot)
@@ -152,8 +152,9 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   }
   const blink = clamp(1 - Math.abs(((t + 0.45 * Math.sin(t * 1.03)) % 3.87) - 3.69) * 10)
   const idleBlink = pet.active || flinch > 0.01 ? 0 : blink * (1 - Math.max(relaxed, pet.eyesClosed)) ** 4
-  const close = Math.max(idleBlink, sleepy, pet.eyesClosed, pet.squint)
+  const both = Math.max(pet.squint > 0.01 ? 0 : idleBlink, sleepy, pet.eyesClosed)
   for (const eye of face.eyes) {
+    const close = Math.max(both, pet.wink(eye.s))
     eye.open.scale.y = (1 - close * 0.93) * (1 - 0.09 * smile - 0.34 * growl)
     eye.open.rotation.z = eye.s * 0.38 * growl
     eye.open.visible = close < 0.87

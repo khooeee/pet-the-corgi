@@ -83,12 +83,13 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
   function fetchBall() {
     if (dog.fetch.aiming) {
       dog.fetch.cancelAim()
-      dog.arriving = true
+      dog.arriving = !dog.resting
       hint('Throw cancelled')
       return
     }
     if (dog.fetch.active) {
-      call()
+      if (dog.fetch.phase === 'loose') dog.fetch.cancel()
+      else call()
       return
     }
     start()
@@ -101,7 +102,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
   function throwBall() {
     player.stop()
     dog.throwBall()
-    hint('Fetch, Biscuit!')
+    hint(dog.resting ? 'Biscuit is sleeping' : 'Fetch, Biscuit!')
   }
   function sound() {
     muted = !audio.paused
@@ -222,7 +223,7 @@ export function controls(dog: Biscuit, player: Walk, aim: ReturnType<typeof thro
       phase = dog.fetch.phase
       if (phase === 'return') hint('Bring it back!')
       if (phase === 'ready') {
-        hint('Tap the ball to aim again')
+        hint(dog.resting ? 'Biscuit is sleeping' : 'Tap the ball to aim again')
         arrived = true
       }
     }
