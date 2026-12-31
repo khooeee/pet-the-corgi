@@ -1,6 +1,7 @@
 import { Camera, Raycaster, Vector2, Vector3 } from 'three'
 import type { Model } from '../dog/model.ts'
 import type { Zone } from '../dog/pelt.ts'
+import { clamp } from '../math.ts'
 import { type Biscuit, distance } from './biscuit.ts'
 import type { Walk } from './walk.ts'
 
@@ -37,7 +38,9 @@ export function pointer(
   }
   const pet = (hit: Hit, x: number, y: number, dx: number, dy: number, amount: number) => {
     const { point, zone } = hit
-    dog.stroke(zone, amount)
+    const cheek = rig.face.node.worldToLocal(local.copy(point)).x
+    dog.stroke(zone, amount, -clamp(cheek / 0.09, -1, 1))
+    dog.pet.held = true
     const uniforms = rig.coat.uniforms
     uniforms.touch.value.copy(point)
     uniforms.stroke.value
@@ -89,6 +92,7 @@ export function pointer(
     if (drag.petting) {
       const hit = pick(x, y)
       if (hit) pet(hit, x, y, dx, dy, Math.min(0.22, Math.hypot(dx, dy) * 0.003))
+      else dog.pet.held = false
     } else if (drag.travel > 5) {
       const unit = 1.65 / Math.max(430, Math.min(innerHeight, innerWidth))
       player.look(dx * unit, dy * unit)
@@ -108,10 +112,13 @@ export function pointer(
         }
       }
     }
+    endDrag()
+  })
+  function endDrag() {
+    dog.pet.held = false
     drag = undefined
     canvas.style.cursor = 'grab'
-  })
-  canvas.addEventListener('lostpointercapture', () => {
-    drag = undefined
-  })
+  }
+  canvas.addEventListener('lostpointercapture', endDrag)
+  window.addEventListener('blur', endDrag)
 }

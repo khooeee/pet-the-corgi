@@ -22,8 +22,9 @@ export function rollOver(progress: number) {
     // Let the upper paws lift first while the lower pair support the chest and hips.
     const free = s > 0 ? smoothstep(roll, 0.16, 0.68) : smoothstep(roll, 0.57, 1)
     const fold = (front ? fore : hind) * (1 - free)
-    const reflex = front ? 0 : bellyRub * 0.44 * Math.sin(t * 19 + s)
-    const kick = free * (0.42 + 0.19 * Math.sin(t * 7.2 + s * 1.8 + (front ? 0 : Math.PI)) + reflex)
+    const reflex = front ? 0 : bellyRub * 0.14 * Math.sin(t * 5 + s)
+    const paddle = (1 - 0.7 * bellyRub) * 0.19 * Math.sin(t * 7.2 + s * 1.8 + (front ? 0 : Math.PI))
+    const kick = free * (0.42 + paddle + reflex)
     hip.rotation.x += front ? kick - 0.94 * fold : -kick - 1.33 * fold
     hip.rotation.z += s * 0.29 * free + (s < 0 ? tuck : 0)
     shin.rotation.x += 0.63 * free + (front ? 0 : 2.24 * fold)
