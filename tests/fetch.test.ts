@@ -72,6 +72,73 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
   }
 })
 
+test('Biscuit reaches down in stride, scoops at contact and starts back while lifting the ball', (t) => {
+  const rig = model()
+  for (const [fps, x, y, roll] of [[20, 0, -1, 0.9], [60, 0.45, 0.21, 0.9], [120, 0, 1, 0.9], [60, 0, 1, 0.1]]) {
+    const player = new Walk(), dog = new Biscuit(), view = viewpoint()
+    const game = dog.fetch
+    const dt = 1 / fps
+    view.resize(1280, 720)
+    const advance = () => {
+      dog.update(dt, player)
+      view.update(player, dog)
+      pose(rig, dog, view.camera.position)
+    }
+    for (let i = 0; i < 5 * fps; i++) advance()
+    dog.aimFetch(player)
+    for (let i = 0; i < fps; i++) advance()
+    game.path.aim(view.camera, new Vector2(x, y), player)
+    for (let i = 0; i < fps; i++) advance()
+    const rng = t.mock.method(Math, 'random', () => roll)
+    dog.throwBall()
+    rng.mock.restore()
+
+    let reaching = 0, scooping = 0, lifting = false
+    for (let i = 0; i < 8 * fps; i++) {
+      const prev = { x: dog.x, z: dog.z }
+      advance()
+      const mouth = rig.face.node.localToWorld(new Vector3(0, -0.107, 0.213))
+      const chest = rig.body.localToWorld(new Vector3(0, 0, 0.2))
+      if (game.phase === 'return') {
+        for (const { foot, s } of rig.legs) {
+          const paw = rig.root.worldToLocal(foot.getWorldPosition(new Vector3()))
+          assert.ok(paw.x * s > 0 && paw.x * s < 0.16)
+        }
+        if (game.bend === 0) break
+        if (game.ball.y > 0.14 && (Math.abs(dog.turnSpeed) > 0.5 || dog.speed > 0.5)) lifting = true
+      } else if (game.phase === 'pickup') {
+        assert.ok(distance(prev, dog) > 0.1 * dt)
+        assert.ok(mouth.distanceTo(game.ball) < game.radius)
+        assert.ok(game.ball.y >= game.radius && game.ball.y < 0.07)
+        scooping += dt
+      } else {
+        assert.equal(game.grip, 0)
+        if (roll < 0.2 && game.phase === 'chase') assert.equal(game.bend, 0)
+        if (distance(dog, game.landing) > 0.49 && mouth.y < 0.19 && chest.y < 0.23 && rig.face.jaw.rotation.x > 0.25) {
+          assert.ok(distance(prev, dog) > 0.4 * dt)
+          reaching += dt
+        }
+      }
+    }
+    assert.ok(reaching >= 0.08 && scooping > 0 && scooping < 0.15 && lifting)
+  }
+})
+
+test('stopping fetch during the reach eases Biscuit upright without grabbing the ball', () => {
+  const player = new Walk(), dog = new Biscuit()
+  dog.aimFetch(player)
+  dog.throwBall()
+  for (let i = 0; i < 600 && dog.fetch.bend < 0.6; i++) dog.update(1 / 60, player)
+  const lowered = dog.fetch.bend
+  assert.ok(lowered >= 0.6 && !dog.fetch.grip)
+  dog.call()
+  dog.update(1 / 60, player)
+  assert.ok(dog.fetch.bend > 0 && dog.fetch.bend < lowered)
+  for (let i = 0; i < 30; i++) dog.update(1 / 60, player)
+  assert.equal(dog.fetch.bend, 0)
+  assert.equal(dog.fetch.grip, 0)
+})
+
 test('Biscuit follows the drop, then looks up at the player until the next throw', () => {
   const rig = model()
   const head = rig.face.node

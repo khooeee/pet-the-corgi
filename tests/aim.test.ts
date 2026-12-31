@@ -185,8 +185,9 @@ test('distance sets the gait and only a long sprint can overshoot, turn back and
       }
       if (game.phase === 'recover') recovered = true
       if (game.phase === 'pickup') {
-        assert.ok(Math.abs(distance(dog, game.landing) - 0.4) < 0.025)
-        pickedUp = true
+        // Pass through the bite position instead of waiting there for the entire pickup.
+        assert.ok(dog.speed > 0.1)
+        if (Math.abs(distance(dog, game.landing) - 0.4) < 0.025) pickedUp = true
       }
     }
     assert.ok(Math.abs(peak - speed) < 0.04)
