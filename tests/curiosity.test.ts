@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MathUtils, Vector3 } from 'three'
+import { MathUtils, Raycaster, Vector3 } from 'three'
 import { pose } from '../src/dog/animate.ts'
 import { model } from '../src/dog/model.ts'
 import { Biscuit } from '../src/play/biscuit.ts'
@@ -54,6 +54,26 @@ test('ears perk before a curious tilt, then Biscuit holds eye contact and gradua
     assert.ok(finished && held >= 1 && held <= 3 && !dog.curiosity.tilt)
     assert.equal(opposite, roll < 0.25)
     rng.mock.restore()
+  }
+})
+
+test('both lower cheeks stay in front of the neck through a curious tilt', () => {
+  for (const command of ['stand', 'sit'] as const) {
+    const { dog, rig, camera, tick } = visit(60)
+    dog.call(command)
+    for (let i = 0; i < 270; i++) tick()
+    dog.curiosity.focus = dog.curiosity.ears = 1
+    for (const degrees of [-25, -15, 0, 15, 25]) {
+      dog.curiosity.tilt = MathUtils.degToRad(degrees)
+      pose(rig, dog, camera.position)
+      rig.root.updateMatrixWorld()
+      for (const side of [-1, 1]) {
+        const cheek = rig.face.node.localToWorld(new Vector3(side * 0.075, -0.065, 0.025))
+        const ray = new Raycaster(camera.position, cheek.sub(camera.position).normalize())
+        const hit = ray.intersectObject(rig.root)[0]
+        assert.equal(hit?.object.userData.zone, 'head', `${command} at ${degrees}°, cheek ${side}`)
+      }
+    }
   }
 })
 

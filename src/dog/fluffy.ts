@@ -44,12 +44,16 @@ const body: Brush = ({ x, y, z }, n, hair, color) => {
   const white = clamp(0.5 + Math.max(bib, belly) * 33)
   const shadow = chest * clamp((y + 0.014) * 12) * clamp(1 - Math.abs(x) * 6)
   const fold = chest * clamp(1 - Math.abs(z - 0.25 - y * 0.48) * 22)
-  const neck = clamp((z - 0.12) * 6) * Math.exp(-(((y - 0.04 + (z - 0.35) * 0.48) / 0.025) ** 2))
+  // Compress the fur along the collar, then shade the shorter hair under the jaw.
+  const aboveCollar = y - 0.04 + (z - 0.35) * 0.48
+  const neck = clamp((z - 0.12) * 6) * Math.exp(-((aboveCollar / 0.025) ** 2))
+  const throat = clamp((aboveCollar + 0.005) * 22)
   const shade = 1 - shadow * 0.34 - 0.18 * fold - 0.28 * neck - 0.21 * clamp((-y - 0.064) * 12)
-  color.set(white, clamp(0.33 - 0.48 * y - 0.15 * z + 0.06 * wave), 0, shade)
+  color.set(white, clamp(0.33 - 0.48 * y - 0.15 * z + 0.06 * wave), 0, shade * (1 - 0.63 * throat))
   const length =
     (0.032 + chest * 0.024 + rump * 0.014 + 0.006 * wave - 0.016 * clamp((-y - 0.06) * 12)) * (1 - 0.82 * neck)
-  hair.set(x * 2.3 + 0.23 * wave, -0.87, -0.94 + chest * 1.11 + 0.18 * wave).setLength(length)
+  hair.set(x * 2.3 + 0.23 * wave, -0.87, -0.94 + chest * 1.11 + 0.18 * wave)
+    .setLength(length * (1 - 0.3 * throat))
 }
 
 const legs: Brush = ({ x, y, z }, n, hair, color) => {
