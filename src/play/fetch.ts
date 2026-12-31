@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from 'three'
 import { clamp, damp, wrap } from '../math.ts'
 import type { Biscuit, Walker } from './biscuit.ts'
 import { Overrun } from './overrun.ts'
+import { ReturnTurn } from './return-turn.ts'
 import type { Skid } from './skid.ts'
 import { ThrowPath } from './throw-path.ts'
 
@@ -27,6 +28,7 @@ export class Fetch {
   private deliveries = 0
   private lastDrop = -Infinity
   skid?: Skid
+  turnHome?: ReturnTurn
   private replay = false
   private attention = 0
   private reach = 0
@@ -91,6 +93,7 @@ export class Fetch {
     this.phase = phase
     this.elapsed = 0
     this.skid = undefined
+    this.turnHome = undefined
     this.overrun = undefined
     this.braking = 0
   }
@@ -205,9 +208,19 @@ export class Fetch {
         if (t >= biteTime) {
           this.enter('return')
           dog.arriving = true
+          const home = dog.beside(player)
+          const dx = home.x - dog.x, dz = home.z - dog.z
+          const angle = wrap(Math.atan2(dx, dz) - dog.yaw)
+          const distance = Math.hypot(dx, dz)
+          if (distance > 0.4 && Math.abs(angle) > 0.45) this.turnHome = new ReturnTurn(dog, angle, distance)
         }
         break
       case 'return':
+        // If the player walks into the arc, yield to normal avoidance before
+        // a collision can push him away from his planted paw.
+        if (this.turnHome && (this.turnHome.done || Math.hypot(player.x - dog.x, player.z - dog.z) < 0.9)) {
+          this.turnHome = undefined
+        }
         if (!dog.arriving && dog.speed < 0.08) this.enter('offer')
         break
       case 'offer':

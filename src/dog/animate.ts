@@ -13,9 +13,10 @@ const waitingPose = new Quaternion()
 
 export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const { root, sway, body, face, legs, tail } = rig
-  const { sit, rest, pet } = dog
+  const { sit, rest, pet, curiosity } = dog
   const { bend, grip, jaw: hold, anticipation, expectant, glance, skid, tracking } = dog.fetch
   const brace = skid?.brace ?? 0, bank = skid?.bank ?? 0
+  const turn = dog.fetch.turnHome
   const { sprint, trot } = dog
   const { relaxed, joy, flinch } = pet
   const growl = pet.growl * (1 - hold)
@@ -26,12 +27,12 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
   const step = dog.step * Math.PI * 2
   const t = dog.time
   const run = clamp(dog.pawSpeed / dog.walkSpeed)
-  const bounce = (1 - brace) * (1 - bend)
+  const bounce = (1 - brace) * (1 - bend) * (1 - 0.6 * (turn?.weight ?? 0))
   const hop = (0.38 * run + 0.55 * trot) * (1 - 0.6 * sprint) * Math.sin(step * 2 - 0.5) * bounce
   const bound = sprint * Math.sin(step - 1.23) * bounce
   const breath = Math.sin(t * 3.3 + joy * Math.sin(t * 4))
   const upright = 1 - sit - dog.roll - dog.sploot
-  const lean = -0.038 * upright * pet.back
+  const lean = -0.038 * upright * pet.back - 0.085 * (turn?.lean ?? 0)
   const wiggle = pet.rump * (1 - run) * (1 - flinch)
   const beat = t * 10.8 + 0.25 * Math.sin(t * 3.2)
   const swing = (0.076 + 0.05 * upright) * wiggle * Math.sin(beat)
@@ -74,6 +75,7 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     const { s, hip, shin, foot, front, anchor } = leg
     hip.rotation.set(grounded ? 0 : front ? -0.96 * sploot : reach, 0, s * 0.22 * sploot, 'XYZ')
     shin.rotation.x = 0
+    foot.rotation.y = leg.toeAngle
     foot.rotation.z = 0
     foot.rotation.x = -hip.rotation.x - shin.rotation.x + (front ? 0 : point)
     hip.position.copy(anchor)
@@ -103,8 +105,8 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
       foot.rotation.x += hock
     }
   }
-  const curious =
-    (1 - rest) * (0.031 * Math.sin(t * 1.17) + 0.108 * Math.pow(Math.max(0, Math.sin(t * 0.83)), 4))
+  const swayHead = (1 - rest) * (1 - curiosity.ears) * 0.031 * Math.sin(t * 1.17)
+  const eyeContact = Math.max(expectant, curiosity.focus)
   const nuzzle = relaxed * (1 - roll) * (1 - hold)
   const sniff = dog.fetch.active ? 0 : dog.sniff * upright * (1 - expectant) * (1 - rest) * (1 - relaxed) * (1 - run)
   // Extend the neck along the spine as the cheek comes down to the grass.
@@ -124,10 +126,9 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
       0.49 * roll +
       0.06 * sit,
     (1 - roll) * (dog.look + 0.12 * pet.back + (1 - rest) * 0.054 * Math.sin(t * 1.29)) - 0.72 * roll,
-    (1 - roll) * (curious * (1 - relaxed) + pet.tilt) + 0.52 * roll,
+    (1 - roll) * (swayHead * (1 - relaxed) + pet.tilt) + 0.52 * roll,
     'ZYX',
   )
-  face.node.rotateOnWorldAxis(pitchAxis, haunch)
   face.node.rotateOnWorldAxis(vertical, -swing * 0.9)
   face.node.rotateX(0.307 * bend + 0.33 * glance)
   if (tracking) {
@@ -138,18 +139,21 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     const pitch = Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))
     gaze.set(pitch, yaw, 0, 'YXZ')
     face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), tracking)
-  } else if (expectant) {
-    // Aim from the neck to the player's actual eye level, even on a quick throw.
+  } else if (eyeContact) {
+    // Sight along the muzzle at the viewer. Undo the raised chest of a sit
+    // first, so the tilt starts from level even when he's looking sideways.
     let yaw = dog.look, elevation = 0.49 * dog.fetch.overview
     if (viewer) {
-      body.worldToLocal(direction.copy(viewer)).sub(face.node.position)
+      body.worldToLocal(direction.copy(viewer)).sub(face.node.position).applyAxisAngle(pitchAxis, -haunch)
       yaw = clamp(Math.atan2(direction.x, direction.z), -1.05, 1.05)
-      elevation = clamp(Math.atan2(direction.y, Math.hypot(direction.x, direction.z)), 0, 0.66)
+      elevation = clamp(Math.atan2(direction.y, Math.hypot(direction.x, direction.z)), -0.25, 0.66)
     }
-    const tilt = 0.1 + 0.065 * Math.sin(t * 2.2)
-    gaze.set(-elevation + 0.009 * breath, yaw, tilt, 'YXZ')
-    face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), expectant)
+    gaze.set(-elevation + 0.009 * breath, yaw, swayHead, 'YXZ')
+    face.node.quaternion.slerp(waitingPose.setFromEuler(gaze), eyeContact)
   }
+  face.node.rotateOnWorldAxis(pitchAxis, haunch)
+  // Roll around the muzzle, not the body, so he never looks away to tilt.
+  if (curiosity.tilt) face.node.rotateZ(curiosity.tilt)
   const blink = clamp(1 - Math.abs(((t + 0.45 * Math.sin(t * 1.03)) % 3.87) - 3.69) * 10)
   const idleBlink = pet.active || flinch > 0.01 ? 0 : blink * (1 - Math.max(relaxed, pet.eyesClosed)) ** 4
   const both = Math.max(pet.squint > 0.01 ? 0 : idleBlink, sleepy, pet.eyesClosed)
@@ -165,12 +169,13 @@ export function pose(rig: Model, dog: Biscuit, viewer?: Vector3) {
     const flick = Math.pow(Math.max(0, Math.cos(t * 2.1 + i * 14.3 + 1.21 * Math.sin(t * 0.7 + i))), 19)
     // Fold back the lower ear before it touches the grass, then let both splay out.
     const fold = s < 0 ? 0.62 * side : 0
-    const twitch = flick * (1 - relaxed) * (1 - anticipation)
+    const twitch = flick * (1 - relaxed) * (1 - anticipation) * (1 - curiosity.ears)
     const flatten = 0.095 * hop + 0.21 * twitch + 0.32 * relaxed + 0.2 * pet.ear + 0.39 * rest + 0.62 * flinch
     const spread = 0.09 * hop + 0.16 * twitch + 0.18 * relaxed + 0.022 * Math.sin(t * 3 + i)
     const bounce = 0.29 * sprint + 0.23 * bound - 0.14 * anticipation - 0.35 * brace
-    ear.rotation.x = -(1 - roll) * (flatten + bounce) - 1.65 * roll - fold
-    ear.rotation.z = -s * ((1 - roll) * (spread + 0.11 * bound - 0.1 * anticipation) + 0.92 * roll) - fold
+    const perk = curiosity.ears * (1 - flinch)
+    ear.rotation.x = -(1 - roll) * (flatten + bounce - 0.15 * perk) - 1.65 * roll - fold
+    ear.rotation.z = -s * ((1 - roll) * (spread + 0.11 * bound - 0.1 * (anticipation + perk)) + 0.92 * roll) - fold
   })
   const jaw = (1 - rest) * (0.018 + 0.016 * breath + 0.093 * run + 0.037 * joy)
   const opening = jaw * (1 - flinch) * (1 - smile) + (0.27 + 0.02 * breath) * smile
