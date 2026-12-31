@@ -6,9 +6,10 @@ import { rollOver } from './roll.ts'
 import { walkLeg } from './gait.ts'
 
 const pitchAxis = new Vector3(1, 0, 0)
+const vertical = new Vector3(0, 1, 0)
 
 export function pose(rig: Model, dog: Biscuit) {
-  const { root, body, face, legs, tail } = rig
+  const { root, sway, body, face, legs, tail } = rig
   const { sit, rest, pet } = dog
   const { bend, grip, jaw: hold, anticipation } = dog.fetch
   const { sprint, trot } = dog
@@ -25,11 +26,18 @@ export function pose(rig: Model, dog: Biscuit) {
   const bound = sprint * Math.sin(step - 1.23)
   const breath = Math.sin(t * 3.3 + joy * Math.sin(t * 4))
   const upright = 1 - sit - dog.roll - dog.sploot
-  const lean = upright * (-0.038 * pet.back + 0.023 * pet.rump * Math.sin(4.2 * t))
+  const lean = -0.038 * upright * pet.back
+  const wiggle = pet.rump * (1 - run) * (1 - flinch)
+  const beat = t * 10.8 + 0.25 * Math.sin(t * 3.2)
+  const swing = (0.076 + 0.05 * upright) * wiggle * Math.sin(beat)
   const sleepy = rest * (0.96 + 0.04 * breath)
   root.position.set(dog.x, 0, dog.z)
   root.rotation.y = dog.yaw
   root.translateX(-travel)
+  // Pivot around the shoulders so the rump swings while the chest stays put.
+  const pivot = 0.2 + 0.13 * sploot
+  sway.rotation.y = swing
+  sway.position.set(-pivot * Math.sin(swing), 0, pivot * (1 - Math.cos(swing)))
   const haunch = 0.47 * sit
   // Lean into back scratches around the line of the paws.
   body.position.x = -0.258 * lean
@@ -45,7 +53,7 @@ export function pose(rig: Model, dog: Biscuit) {
   body.scale.x = 1 + 0.014 * breath
   const wag = clamp(0.16 + 0.5 * joy + 0.58 * run + 0.5 * anticipation + 0.19 * Math.sin(t * 1.43)) * (1 - rest) * (1 - flinch)
   const swish = (1 - relaxed) * Math.sin(t * 10.8 + 2 * Math.sin(t * 2.3)) + relaxed * Math.sin(5.4 * t)
-  tail.rotation.y = (1 - 0.8 * sit) * wag * swish
+  tail.rotation.y = (1 - 0.8 * sit) * wag * swish + 0.62 * wiggle * Math.sin(beat - 0.55)
   tail.rotation.x = 0.18 + 0.18 * wag * Math.cos(t * 9) * (1 - 0.7 * relaxed)
   rig.tag.rotation.z = -0.14 - 0.22 * run * Math.sin(step) - 0.19 * roll + 0.035 * relaxed * Math.sin(4 * t)
   rig.tag.rotation.x = -0.28 + haunch - 0.18 * run * Math.sin(2 * step)
@@ -61,7 +69,7 @@ export function pose(rig: Model, dog: Biscuit) {
     hip.position.copy(anchor)
     if (dog.roll) {
       poseLeg(leg, t, pet.belly)
-    } else if (run > 0.001 && !sit && !sploot) {
+    } else if ((run > 0.001 || wiggle > 0.001) && !sit && !sploot) {
       walkLeg(rig, leg, dog, run)
     } else if (sit && front) {
       // Counter the chest rotation so the forepaws stay planted.
@@ -118,6 +126,7 @@ export function pose(rig: Model, dog: Biscuit) {
     'ZYX',
   )
   face.node.rotateOnWorldAxis(pitchAxis, haunch)
+  face.node.rotateOnWorldAxis(vertical, -swing * 0.9)
   face.node.rotateX(0.9 * bend)
   // Draw back along the muzzle. Leave room for the lower ear against the grass.
   face.node.rotateY(0.34 * pet.turn * (1 - 0.8 * roll))

@@ -79,6 +79,7 @@ export class Biscuit {
 
   aimFetch(player: Walker) {
     this.prepare('stand')
+    this.arriving = false
     this.fetch.aim(player)
   }
 
@@ -174,7 +175,7 @@ export class Biscuit {
     const ready = !this.arriving && !turning && this.speed < 0.1
     this.changePose(dt, ready)
 
-    const walk = this.arriving && this.progress === 0 && !this.pet.active
+    const walk = this.arriving && this.progress === 0 && !this.pet.active && !this.fetch.aiming
     let yaw = this.roll && !this.groundShift ? this.yaw : facing - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
@@ -204,7 +205,7 @@ export class Biscuit {
     this.step += Math.hypot(step, this.progress ? 0 : this.turnRadius * turn) / this.stride
     this.look = damp(this.look, walk ? 0 : clamp(wrap(angle - this.yaw), -0.94, 0.94), 6, dt)
     this.expression(dt)
-    if (distance(this, player) < 0.73) {
+    if (!this.fetch.aiming && distance(this, player) < 0.73) {
       const a = Math.atan2(this.x - player.x, this.z - player.z)
       this.x = player.x + 0.73 * Math.sin(a)
       this.z = player.z + 0.73 * Math.cos(a)

@@ -106,9 +106,11 @@ function leg(body: Group, coat: Coat, s: number, front: boolean) {
 
 export function model() {
   const root = new Group(),
+    sway = new Group(),
     body = new Group(),
     tail = new Group()
-  root.add(body)
+  root.add(sway)
+  sway.add(body)
   body.position.y = 0.258
   const coat = makeCoat()
   pelt(body, coat, torso, fluffy.body, 'back')
@@ -118,6 +120,6 @@ export function model() {
   tail.position.set(0, 0.031, -0.394)
   pelt(tail, coat, nub, fluffy.tail, 'rump')
   const legs = [-1, 1].flatMap((s) => [leg(body, coat, s, true), leg(body, coat, s, false)])
-  return { root, body, face, tail, legs, coat, tag: collar(body) }
+  return { root, sway, body, face, tail, legs, coat, tag: collar(body) }
 }
 export type Model = ReturnType<typeof model>

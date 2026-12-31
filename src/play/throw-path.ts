@@ -10,20 +10,35 @@ const longest = 7.2
 export class ThrowPath {
   private ray = new Raycaster()
   private up = new Vector3()
+  private ahead = 0
+  side = 0
   readonly start = new Vector3()
   readonly landing = new Vector3()
   readonly radius = 0.049
-  range = 0
-  flight = 0
+
+  get range() {
+    return Math.hypot(this.ahead, this.side)
+  }
+
+  get flight() {
+    return 0.37 + 0.062 * this.range
+  }
 
   get duration() {
     return this.flight * 1.7
   }
 
-  prepare({ x, z, yaw }: Walker) {
+  prepare(player: Walker) {
+    this.ahead = 4.5
+    this.side = -0.6
+    this.moveWith(player)
+  }
+
+  // Carry the ball and the selected throw together when walking or turning.
+  moveWith({ x, z, yaw }: Walker) {
     const right = Math.cos(yaw), forward = Math.sin(yaw)
     this.start.set(x + 0.82 * forward + 0.34 * right, 0.51, z - 0.82 * right + 0.34 * forward)
-    this.place(x, z, x + 4.5 * forward - 0.6 * right, z - 4.5 * right - 0.6 * forward)
+    this.landing.set(x + this.ahead * forward + this.side * right, this.radius, z - this.ahead * right + this.side * forward)
   }
 
   aim(camera: Camera, cursor: Vector2, player: Walker) {
@@ -44,22 +59,20 @@ export class ThrowPath {
     const limit = (radius: number) => Math.sqrt(Math.max(0, radius * radius - across * across)) - along
     const grass = direction.y < 0 ? -origin.y * length / direction.y : Infinity
     const d = clamp(grass, limit(shortest), limit(longest))
-    this.place(player.x, player.z, ox + x * d, oz + z * d)
-  }
-
-  private place(px: number, pz: number, x: number, z: number) {
-    this.landing.set(x, this.radius, z)
-    this.range = Math.hypot(x - px, z - pz)
-    this.flight = 0.37 + 0.062 * this.range
+    const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw)
+    this.ahead = (dx + x * d) * fx + (dz + z * d) * fz
+    this.side = (dz + z * d) * fx - (dx + x * d) * fz
+    this.moveWith(player)
   }
 
   sample(time: number, point: Vector3) {
+    const flight = this.flight
     if (time >= this.duration) {
       point.copy(this.landing)
       return 1
     }
     // A ballistic lob followed by two progressively shorter, lower bounces.
-    const t = time / this.flight
+    const t = time / flight
     const first = clamp(t)
     const second = clamp((t - 1) / 0.48)
     const third = clamp((t - 1.48) / 0.22)
@@ -67,7 +80,7 @@ export class ThrowPath {
     const arc = (u: number, duration: number) => 0.5 * gravity * duration ** 2 * u * (1 - u)
     point.lerpVectors(this.start, this.landing, travel)
     point.y = this.radius + (this.start.y - this.radius) * (1 - first) +
-      arc(first, this.flight) + arc(second, this.flight * 0.48) + arc(third, this.flight * 0.22)
+      arc(first, flight) + arc(second, flight * 0.48) + arc(third, flight * 0.22)
     return travel
   }
 }

@@ -8,16 +8,19 @@ export function throwGuide(camera: Camera, player: Walker, game: Fetch) {
   const trail = overlay.querySelector('path')!
   const marker = overlay.querySelector('g')!
   const cursor = new Vector2()
+  const bounded = new Vector2()
   const point = new Vector3()
   let pointed = false
 
   function target() {
-    game.path.aim(camera, cursor, player)
+    // Leave enough room for Biscuit to turn with the ball in this fixed view.
+    const edge = 0.94 - 0.105 * camera.projectionMatrix.elements[0] - 0.19 * (1 - game.overview)
+    bounded.set(clamp(cursor.x, -edge, edge), cursor.y)
+    game.path.aim(camera, bounded, player)
   }
 
   function pointAt(x: number, y: number) {
-    const edge = Math.min(0.94, 1 - 44 / innerWidth)
-    cursor.set(clamp(2 * x / innerWidth - 1, -edge, edge), clamp(1 - 2 * y / innerHeight, -1, 1))
+    cursor.set(2 * x / innerWidth - 1, clamp(1 - 2 * y / innerHeight, -1, 1))
     pointed = true
     target()
   }
@@ -37,9 +40,10 @@ export function throwGuide(camera: Camera, player: Walker, game: Fetch) {
     if (pointed) target()
     const x = () => ((1 + point.x) * innerWidth / 2).toFixed(1)
     const y = () => ((1 - point.y) * innerHeight / 2).toFixed(1)
+    const interval = game.path.duration / 68
     let path = ''
     for (let i = 0; i <= 68; i++) {
-      game.path.sample(game.path.flight * i / 40, point)
+      game.path.sample(interval * i, point)
       point.project(camera)
       path += (i ? 'L' : 'M') + x() + ' ' + y()
     }

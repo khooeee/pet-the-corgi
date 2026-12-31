@@ -41,7 +41,7 @@ async function run() {
     const dt = Math.min(0.05, Math.max(0, (now - previous) / 1000))
     previous = now
     if (ui.paused()) return
-    player.update(dt)
+    player.update(dt, dog.fetch.aiming ? dog : undefined)
     dog.update(dt, player)
     ui.update()
     update(player, dog)

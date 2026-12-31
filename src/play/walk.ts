@@ -26,7 +26,7 @@ export class Walk implements Walker {
       this.target = { x, z }
     }
   }
-  update(dt: number) {
+  update(dt: number, stationaryDog?: { x: number; z: number }) {
     const pressed = (k: string) => Number(this.keys.has(k))
     const turn = pressed('ArrowRight') - pressed('ArrowLeft')
     if (turn) this.look(-turn * dt * 1.67, 0)
@@ -40,7 +40,15 @@ export class Walk implements Walker {
       r = Math.sin(dir)
       if (distance(this, this.target) < 0.065) this.target = undefined
     }
-    const speed = (dt * 1.42) / Math.max(1, Math.hypot(f, r))
+    this.move(f, r, dt * 1.42, stationaryDog)
+    this.stride += dt * 9
+    this.moving = !!(f || r)
+    this.motion = damp(this.motion, this.moving ? 1 : 0, 9, dt)
+  }
+
+  move(f: number, r: number, meters: number, stationaryDog?: { x: number; z: number }) {
+    const speed = meters / Math.max(1, Math.hypot(f, r))
+    const x = this.x, z = this.z
     this.x += speed * (Math.sin(this.yaw) * f + Math.cos(this.yaw) * r)
     this.z += speed * (-Math.cos(this.yaw) * f + Math.sin(this.yaw) * r)
     const radius = Math.hypot(this.x, this.z)
@@ -49,8 +57,10 @@ export class Walk implements Walker {
       this.z *= 7.35 / radius
       this.target = undefined
     }
-    this.stride += dt * 9
-    this.moving = !!(f || r)
-    this.motion = damp(this.motion, this.moving ? 1 : 0, 9, dt)
+    // While aiming, the player walks around Biscuit instead of pushing him aside.
+    if (stationaryDog && distance(this, stationaryDog) < 0.73) {
+      this.x = x
+      this.z = z
+    }
   }
 }
