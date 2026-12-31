@@ -116,7 +116,7 @@ export class Biscuit {
   }
 
   stroke(zone: Zone, amount: number, direction = 1, gesture: 'pat' | 'drag' = 'pat') {
-    if (gesture === 'pat' && this.settledDown) this.pet.countPat()
+    if (gesture === 'drag' && this.settledDown) this.pet.rub(amount)
     this.pet.stroke(zone, amount, direction)
     this.wait = 15
     this.resting = false
