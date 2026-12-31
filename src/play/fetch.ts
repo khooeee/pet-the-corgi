@@ -60,9 +60,13 @@ export class Fetch {
     return this.phase === 'chase' || this.phase === 'recover' || this.phase === 'pickup'
   }
 
-  // The turn and push-off happen in a burst, before the normal chase.
+  // Let the muzzle lead while the weight shifts back onto the hind legs.
+  get windup() {
+    return this.phase === 'chase' ? 1 - smoothstep(this.elapsed, 0, 0.19) : 0
+  }
+
   get launch() {
-    return this.phase === 'chase' ? 1 - smoothstep(this.elapsed, 0.32, 0.56) : 0
+    return this.phase === 'chase' ? 1 - smoothstep(this.elapsed, 0.55, 0.8) : 0
   }
 
   get tightTurn() {

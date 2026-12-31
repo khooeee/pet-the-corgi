@@ -61,7 +61,9 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   // Fold a little deeper under load so the haunches stay under the coat.
   const compress = Math.min(1, brace + bank + (front ? dip : 0)) * MathUtils.smoothstep(0.17 - span, 0, 0.055)
   const fold = front ? -0.16 - 1.33 * tuck - 0.36 * (gather + compress) : 0.76 + 1.36 * tuck + 0.44 * compress
-  const load = front ? Math.max(amount, dip) : amount
+  // The hind legs still need to fold while his weight rocks back, even
+  // when the backing step has stopped and his forward speed is zero.
+  const load = Math.max(amount, front ? dip : dog.rockBack)
   const bend = fold * (1 - (1 - load) ** 3)
   const y = shin.position.y + foot.position.y * Math.cos(bend)
   const z = hip.scale.z * (shin.position.z + foot.position.y * Math.sin(bend))
