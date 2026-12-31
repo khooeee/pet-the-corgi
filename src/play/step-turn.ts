@@ -16,6 +16,7 @@ function ramp(t: number, duration: number) {
 // over the supporting forepaw, then carry the shoulders around a walking arc.
 export class StepTurn {
   private readonly side
+  private readonly tempo
   private readonly start
   private readonly plant
   private readonly handoff
@@ -32,6 +33,9 @@ export class StepTurn {
 
   constructor(dog: Biscuit, angle: number, distance = 0) {
     const { x, z, yaw, speed, fetch } = dog
+    // Speed up the whole pivot, including the foot contacts, when switching
+    // sides before a throw. Enter and leave it at normal walking speed.
+    this.tempo = fetch.aiming ? 2.4 : 1
     this.start = { x, z, yaw, speed, sin: Math.sin(yaw), cos: Math.cos(yaw) }
     // On a near reversal either way is short. Turn inwards from the screen edge.
     const bend = Math.abs(angle)
@@ -54,7 +58,7 @@ export class StepTurn {
     }
     this.rate = Math.min(2.26 + 0.22 * room, sweep / 0.43)
     this.duration = sweep / this.rate + (liftTime + pushTime) / 2
-    this.pace = Math.min(fetch.pace || dog.walkSpeed, 0.53 + room * 0.52)
+    this.pace = Math.min(fetch.pace || dog.walkSpeed, 0.53 + room * 0.52) / this.tempo
   }
 
   get done() {
@@ -77,14 +81,14 @@ export class StepTurn {
     const arc = ramp(angle - 0.32 * this.handoff, 1.36 * this.handoff)
     this.arcCentre(angle - arc)
     const reach = trail + this.pace * push
-    const carry = this.start.speed * (t - ramp(t, plantTime))
+    const carry = this.start.speed * (t - ramp(t, plantTime)) / this.tempo
     point.x = this.centre.x - this.radius * cos + reach * sin
     point.z = this.centre.z + this.radius * sin + reach * cos + carry
     return angle
   }
 
   move(dog: Biscuit, dt: number) {
-    this.time += dt
+    this.time += dt * this.tempo
     const { start, side, time, current } = this
     this.heading = this.sample(time, current)
     const yaw = wrap(start.yaw + side * this.heading)
@@ -110,7 +114,8 @@ export class StepTurn {
     const inner = s === this.side
     // Keep the inside forepaw down while the outside forepaw steps past it.
     // Stagger the rear pair, which have farther to travel during the pivot.
-    const firstLift = front ? (inner ? 0.3 : 0.14) : (inner ? 0.04 : 0.165)
+    const support = this.tempo > 1 ? 0.36 : 0.3
+    const firstLift = front ? (inner ? support : 0.14) : (inner ? 0.04 : 0.165)
     const cycle = front ? 0.29 : 0.246, air = front ? 0.17 : 0.16
     const time = Math.max(0, this.time - firstLift)
     const beat = Math.floor(time / cycle)

@@ -63,7 +63,9 @@ export function pointer(
       return
     }
     const cheek = rig.face.node.worldToLocal(local.copy(point)).x
-    const amount = gesture === 'pat' ? 0.22 : Math.min(0.22, Math.hypot(dx, dy) * 0.003)
+    // Don't count the distance across empty grass when re-entering the coat.
+    const travel = dog.pet.held ? Math.hypot(dx, dy) : 0
+    const amount = gesture === 'pat' ? 0.22 : Math.min(0.22, travel * 0.003)
     dog.stroke(zone, amount, -clamp(cheek / 0.09, -1, 1), gesture)
     dog.pet.held = true
     sweep.set(dx, -dy, 0).multiplyScalar(0.1).clampLength(0, 1).applyQuaternion(camera.quaternion)
@@ -127,6 +129,7 @@ export function pointer(
     drag.x = x
     drag.y = y
     if (drag.petting) {
+      if (drag.travel < 5) return // Allow a little movement during a tap.
       const hit = pick(x, y)
       if (hit) pet(hit, x, y, 'drag', dx, dy)
       else dog.pet.held = false

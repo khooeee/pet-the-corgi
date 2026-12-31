@@ -18,7 +18,7 @@ function visit(fps = 60) {
   return { dog, rig, advance }
 }
 
-test('standing pats keep Biscuit alert while he leans into the hand', () => {
+test('Biscuit stays alert while being stroked standing or sitting', () => {
   for (const fps of [20, 60, 120]) {
     const { dog, rig, advance } = visit(fps)
     const initial = rig.face.node.quaternion.clone()
@@ -27,15 +27,15 @@ test('standing pats keep Biscuit alert while he leans into the hand', () => {
     assert.ok(rig.face.node.quaternion.angleTo(initial) < 0.04)
     advance(0.7)
     assert.ok(rig.face.node.quaternion.angleTo(initial) > 0.1)
-    for (let i = 0; i < 12; i++) {
-      dog.stroke(i % 2 ? 'head' : 'back', 0.22)
+    for (let i = 0; i < 20; i++) {
+      dog.stroke(i % 2 ? 'head' : 'back', 0.22, 1, 'drag')
       advance(0.3)
       assert.ok(rig.face.eyes.every((eye) => eye.open.visible && eye.open.scale.y > 0.9))
     }
     dog.call('sit')
     advance(1)
     for (let i = 0; i < 24; i++) {
-      dog.stroke('head', 0.22)
+      dog.stroke('head', 0.22, 1, 'drag')
       advance(0.3)
       assert.equal(dog.pet.eyesClosed, 0)
       assert.ok(rig.face.eyes.every((eye) => eye.open.visible && eye.open.scale.y > 0.9))
@@ -43,21 +43,38 @@ test('standing pats keep Biscuit alert while he leans into the hand', () => {
   }
 })
 
-test('after twelve pats while lying down, the eyes drift shut over four seconds, then reopen', () => {
+test('tapping repeatedly or holding still does not close his eyes while lying down', () => {
   for (const command of ['sploot', 'roll'] as const) {
     const { dog, rig, advance } = visit()
     dog.call(command)
     advance(1.3)
-    assert.ok(dog.settled)
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 30; i++) {
       dog.stroke('head', 0.22)
-      advance(0.4)
+      advance(0.25)
       assert.equal(dog.pet.eyesClosed, 0)
-      assert.ok(rig.face.eyes.every((eye) => eye.open.visible))
     }
-    dog.stroke(command === 'roll' ? 'belly' : 'ear', 0.22)
+    dog.pet.held = true
+    advance(8)
+    assert.ok(dog.pet.relaxed === 1 && rig.face.eyes.every((eye) => eye.open.visible))
+  }
+})
+
+test('sustained dragging closes his eyes over four seconds regardless of pointer frequency', () => {
+  for (const [fps, command] of [[20, 'sploot'], [60, 'roll'], [120, 'sploot']] as const) {
+    const { dog, rig, advance } = visit(fps)
+    dog.call(command)
+    advance(1.3)
+    assert.ok(dog.settled)
+    dog.stroke('head', 0.22)
+    dog.pet.held = true
+    for (let i = 0; i < 3 * fps; i++) {
+      dog.stroke(command === 'roll' ? 'belly' : 'back', 0.91 / fps, 1, 'drag')
+      advance(1 / fps)
+      if (i < 2.9 * fps) assert.equal(dog.pet.eyesClosed, 0)
+    }
+    dog.pet.held = false
     advance(0.1)
-    assert.ok(dog.pet.eyesClosed < 0.02)
+    assert.ok(dog.pet.eyesClosed > 0 && dog.pet.eyesClosed < 0.02)
     advance(1.9)
     assert.ok(rig.face.eyes.every((eye) => eye.open.scale.y > 0.4 && eye.open.scale.y < 0.65))
     advance(2.1)
@@ -67,33 +84,30 @@ test('after twelve pats while lying down, the eyes drift shut over four seconds,
   }
 })
 
-test('one long drag, pauses, transition pats and a previous trick cannot build up extra pats', () => {
+test('short strokes add up, but long pauses and new tricks reset the rub', () => {
   const { dog, advance } = visit()
-  dog.call('sploot')
-  for (let i = 0; i < 12; i++) dog.stroke('head', 0.22)
-  advance(1)
-  dog.stroke('ear', 0.22)
-  dog.pet.held = true
-  for (let i = 0; i < 30; i++) {
-    dog.stroke('ear', 0.05, 1, 'drag')
-    advance(0.1)
-    assert.equal(dog.pet.eyesClosed, 0)
+  function rub() {
+    dog.stroke('ear', 0.22)
+    for (let i = 0; i < 10; i++) dog.stroke('ear', 0.15, 1, 'drag')
+    advance(0.5)
   }
-  dog.pet.held = false
-  for (let i = 0; i < 10; i++) dog.stroke('back', 0.22)
-  advance(1.8)
+  dog.call('sploot')
+  rub() // Still lowering himself.
+  advance(0.6)
+  rub()
   assert.equal(dog.pet.eyesClosed, 0)
-  advance(1)
-  dog.stroke('back', 0.22)
-  advance(1.2)
+  for (let i = 0; i < 6; i++) {
+    dog.stroke('head', 0.22)
+    dog.stroke('ear', 0, 1, 'drag')
+    advance(0.5)
+  }
+  rub()
   assert.equal(dog.pet.eyesClosed, 0)
-  for (let i = 0; i < 10; i++) dog.stroke('ear', 0.22)
   dog.call('roll')
   advance(2)
-  dog.stroke('head', 0.22)
-  advance(1)
+  rub()
   assert.equal(dog.pet.eyesClosed, 0)
-  for (let i = 0; i < 11; i++) dog.stroke('ear', 0.22)
+  rub()
   advance(4.2)
   assert.equal(dog.pet.eyesClosed, 1)
   dog.call()
@@ -224,7 +238,7 @@ test('a nose or mouth tap interrupts a scratch with a brief growl, then the face
   const { dog, rig, advance } = visit()
   dog.call('sploot')
   advance(1)
-  for (let i = 0; i < 11; i++) dog.stroke('back', 0.22)
+  for (let i = 0; i < 12; i++) dog.stroke('back', 0.22, 1, 'drag')
   dog.pet.held = true
   advance(0.6)
   const tilt = rig.face.node.quaternion.clone()
@@ -236,7 +250,7 @@ test('a nose or mouth tap interrupts a scratch with a brief growl, then the face
   assert.ok(!rig.face.tongue.visible && !dog.pet.eyesClosed)
   assert.ok(dog.pet.growl > 0.95 && rig.face.teeth.visible)
   assert.ok(rig.face.eyes.every(({ open }) => open.visible && open.scale.y < 0.7))
-  dog.stroke('ear', 0.22)
+  dog.stroke('ear', 0.22, 1, 'drag')
   advance(1.2)
   assert.ok(!dog.pet.growl && !rig.face.teeth.visible)
   assert.ok(dog.pet.flinch < 0.01 && dog.pet.relaxed > 0.7 && !dog.pet.eyesClosed)

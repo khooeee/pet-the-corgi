@@ -1,8 +1,8 @@
 import type { Zone } from '../dog/pelt.ts'
 import { clamp, damp } from '../math.ts'
 
-const patsToClose = 12
-const patWindow = 2.5
+const rubToClose = 2.7 // about 900 pixels of stroking across the coat
+const rubWindow = 2.5
 const closeSeconds = 4
 
 export class Petting {
@@ -11,8 +11,8 @@ export class Petting {
   private touchTimeLeft = 0
   private progress = 0
   private excitement = 0
-  private pats = 0
-  private patTimeLeft = 0
+  private rubbed = 0
+  private rubTimeLeft = 0
   private lids = 0
   private guardTime = 0
   private tension = 0
@@ -30,8 +30,12 @@ export class Petting {
   rump = 0
   belly = 0
 
+  private get drowsy() {
+    return this.rubbed >= rubToClose
+  }
+
   get active() {
-    return this.touchTimeLeft > 0 || this.pats >= patsToClose
+    return this.touchTimeLeft > 0 || this.drowsy
   }
 
   get relaxed() {
@@ -46,9 +50,11 @@ export class Petting {
     return this.tension ** 2 * (3 - 2 * this.tension)
   }
 
-  countPat() {
-    this.pats = Math.min(this.pats + 1, patsToClose)
-    this.patTimeLeft = this.pats === patsToClose ? closeSeconds + 1 : patWindow
+  rub(amount: number) {
+    // Accumulate movement, not the number of pointer events or presses.
+    if (amount <= 0) return
+    this.rubbed = Math.min(this.rubbed + amount, rubToClose)
+    this.rubTimeLeft = this.drowsy ? closeSeconds + 1 : rubWindow
   }
 
   blink(x: number) {
@@ -81,8 +87,8 @@ export class Petting {
   release() {
     this.held = false
     this.touchTimeLeft = 0
-    this.pats = 0
-    this.patTimeLeft = 0
+    this.rubbed = 0
+    this.rubTimeLeft = 0
   }
 
   update(dt: number, settledDown: boolean) {
@@ -100,11 +106,11 @@ export class Petting {
     this.tagSwing = decay * (x * Math.cos(angle) + v * Math.sin(angle))
     this.tagVelocity = 17 * decay * (v * Math.cos(angle) - x * Math.sin(angle))
 
-    // A held press can sustain closed eyes, but only separate pats count.
-    if (!this.held || this.pats < patsToClose) this.patTimeLeft = Math.max(0, this.patTimeLeft - dt)
-    if (!settledDown || !this.patTimeLeft) this.pats = 0
+    // Let brief pauses between strokes count as part of the same rub.
+    this.rubTimeLeft = Math.max(0, this.rubTimeLeft - dt)
+    if (!settledDown || !this.rubTimeLeft) this.rubbed = 0
     const openingRate = settledDown && !guarding ? 0.85 : 3
-    this.lids = clamp(this.lids + dt * (this.pats >= patsToClose ? 1 / closeSeconds : -openingRate))
+    this.lids = clamp(this.lids + dt * (this.drowsy ? 1 / closeSeconds : -openingRate))
 
     // A tap lasts long enough to settle in. More strokes extend the same response.
     if (!this.held) this.touchTimeLeft = Math.max(0, this.touchTimeLeft - dt)
