@@ -18,27 +18,84 @@ function visit(fps = 60) {
   return { dog, rig, advance }
 }
 
-test('one head pat eases the eyes shut and lingers before Biscuit looks up again', () => {
+test('standing pats keep Biscuit alert while he leans into the hand', () => {
   for (const fps of [20, 60, 120]) {
     const { dog, rig, advance } = visit(fps)
-    const eye = rig.face.eyes[0]
     const initial = rig.face.node.quaternion.clone()
     dog.stroke('head', 0.22)
     advance(0.1)
-    assert.ok(eye.open.scale.y > 0.9 && eye.open.scale.y < 1)
     assert.ok(rig.face.node.quaternion.angleTo(initial) < 0.04)
-    advance(0.2)
-    assert.ok(eye.open.scale.y > 0.45 && eye.open.scale.y < 0.75)
-    advance(0.5)
-    assert.ok(eye.closed.visible)
+    advance(0.7)
     assert.ok(rig.face.node.quaternion.angleTo(initial) > 0.1)
-    advance(0.4)
-    assert.ok(eye.closed.visible)
-    advance(0.4)
-    assert.ok(eye.open.visible && eye.open.scale.y < 0.75)
-    advance(0.8)
-    assert.ok(eye.open.scale.y > 0.9 && dog.pet.relaxed === 0)
+    for (let i = 0; i < 12; i++) {
+      dog.stroke(i % 2 ? 'head' : 'back', 0.22)
+      advance(0.3)
+      assert.ok(rig.face.eyes.every((eye) => eye.open.visible && eye.open.scale.y > 0.9))
+    }
+    dog.call('sit')
+    advance(1)
+    dog.stroke('head', 0.22)
+    advance(1)
+    assert.equal(dog.pet.eyesClosed, 0)
   }
+})
+
+test('only the fifth pat in a settled pose starts a slow close, then the eyes reopen', () => {
+  for (const command of ['sit', 'sploot', 'roll'] as const) {
+    const { dog, rig, advance } = visit()
+    dog.call(command)
+    advance(1.3)
+    assert.ok(dog.settled)
+    for (let i = 0; i < 4; i++) {
+      dog.stroke('head', 0.22)
+      advance(0.4)
+      assert.equal(dog.pet.eyesClosed, 0)
+      assert.ok(rig.face.eyes.every((eye) => eye.open.visible))
+    }
+    dog.stroke(command === 'roll' ? 'belly' : 'ear', 0.22)
+    advance(0.1)
+    assert.ok(dog.pet.eyesClosed < 0.02)
+    advance(0.8)
+    assert.ok(rig.face.eyes.every((eye) => eye.open.scale.y > 0.4 && eye.open.scale.y < 0.65))
+    advance(1)
+    assert.ok(rig.face.eyes.every((eye) => eye.closed.visible))
+    advance(2)
+    assert.equal(dog.pet.eyesClosed, 0)
+  }
+})
+
+test('one long drag, pauses, transition pats and a previous trick cannot build up extra pats', () => {
+  const { dog, advance } = visit()
+  dog.call('sit')
+  for (let i = 0; i < 8; i++) dog.stroke('head', 0.22)
+  advance(1)
+  dog.stroke('ear', 0.22)
+  dog.pet.held = true
+  for (let i = 0; i < 30; i++) {
+    dog.stroke('ear', 0.05, 1, 'drag')
+    advance(0.1)
+    assert.equal(dog.pet.eyesClosed, 0)
+  }
+  dog.pet.held = false
+  for (let i = 0; i < 4; i++) dog.stroke('back', 0.22)
+  advance(1.8)
+  assert.equal(dog.pet.eyesClosed, 0)
+  advance(1)
+  dog.stroke('back', 0.22)
+  advance(1.2)
+  assert.equal(dog.pet.eyesClosed, 0)
+  for (let i = 0; i < 3; i++) dog.stroke('ear', 0.22)
+  dog.call('sploot')
+  advance(2)
+  dog.stroke('head', 0.22)
+  advance(1)
+  assert.equal(dog.pet.eyesClosed, 0)
+  for (let i = 0; i < 4; i++) dog.stroke('ear', 0.22)
+  advance(2)
+  assert.equal(dog.pet.eyesClosed, 1)
+  dog.call()
+  advance(1)
+  assert.equal(dog.pet.eyesClosed, 0)
 })
 
 test('repeated strokes blend into a sustained scratch on either ear', () => {
@@ -52,7 +109,7 @@ test('repeated strokes blend into a sustained scratch on either ear', () => {
   dog.stroke('ear', 0.22, -1)
   advance(1 / 60)
   assert.ok(previous.angleTo(rig.face.node.quaternion) < 0.05)
-  assert.ok(rig.face.eyes.every((eye) => eye.closed.visible))
+  assert.ok(rig.face.eyes.every((eye) => eye.open.visible))
   advance(0.8)
   assert.ok(rig.face.node.rotation.z < -0.15)
 })

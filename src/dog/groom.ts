@@ -36,7 +36,7 @@ export function groom(skin: BufferGeometry, brush: Brush, density: number) {
   const positions = new Float32Array(count * 18),
     normals = new Int16Array(count * 18)
   const shades = new Float32Array(count * 24),
-    fiber = new Float32Array(count * 12)
+    fiber = new Float32Array(count * 18)
   const indices = new Uint32Array(count * 12)
   const side = new Vector3(),
     point = new Vector3()
@@ -72,8 +72,9 @@ export function groom(skin: BufferGeometry, brush: Brush, density: number) {
       normals[3 * k + 2] = n.z * 32767
       weights.toArray(shades, k * 4)
       shades[k * 4 + 3] *= shade * (0.92 + 0.19 * t)
-      fiber[2 * k] = across
-      fiber[2 * k + 1] = t
+      fiber[3 * k] = across
+      fiber[3 * k + 1] = t
+      fiber[3 * k + 2] = length
     }
     const a = 6 * i
     indices.set([a, a + 1, a + 2, a + 1, a + 3, a + 2, a + 2, a + 3, a + 4, a + 3, a + 5, a + 4], i * 12)
@@ -83,6 +84,6 @@ export function groom(skin: BufferGeometry, brush: Brush, density: number) {
   fur.setAttribute('position', new BufferAttribute(positions, 3))
   fur.setAttribute('normal', new BufferAttribute(normals, 3, true))
   fur.setAttribute('coat', new BufferAttribute(shades, 4))
-  fur.setAttribute('fiber', new BufferAttribute(fiber, 2))
+  fur.setAttribute('fiber', new BufferAttribute(fiber, 3))
   return { skin, fur, touch }
 }

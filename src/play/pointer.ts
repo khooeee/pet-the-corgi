@@ -1,4 +1,4 @@
-import { Camera, Raycaster, Vector2, Vector3 } from 'three'
+import { Camera, type Object3D, Raycaster, Vector2, Vector3 } from 'three'
 import type { Model } from '../dog/model.ts'
 import type { Zone } from '../dog/pelt.ts'
 import { clamp } from '../math.ts'
@@ -20,8 +20,9 @@ export function pointer(
 ) {
   const ray = new Raycaster()
   const ndc = new Vector2(),
-    local = new Vector3()
-  type Hit = { point: Vector3; zone: Zone }
+    local = new Vector3(),
+    sweep = new Vector3()
+  type Hit = { point: Vector3; node: Object3D; zone: Zone }
   let drag: { id: number; x: number; y: number; travel: number; petting?: boolean; far?: boolean } | undefined
   let lastHeart = -1
   const pick = (x: number, y: number): Hit | undefined => {
@@ -34,20 +35,16 @@ export function pointer(
       if (local.z < -0.205) zone = 'rump'
       else if (dog.roll > 0.48 || local.y < -0.09) zone = 'belly'
     }
-    return { point: hit.point, zone }
+    return { point: hit.point, node: hit.object, zone }
   }
-  const pet = (hit: Hit, x: number, y: number, dx: number, dy: number, amount: number) => {
+  const pet = (hit: Hit, x: number, y: number, gesture: 'pat' | 'drag', dx = 0, dy = 0) => {
     const { point, zone } = hit
     const cheek = rig.face.node.worldToLocal(local.copy(point)).x
-    dog.stroke(zone, amount, -clamp(cheek / 0.09, -1, 1))
+    const amount = gesture === 'pat' ? 0.22 : Math.min(0.22, Math.hypot(dx, dy) * 0.003)
+    dog.stroke(zone, amount, -clamp(cheek / 0.09, -1, 1), gesture)
     dog.pet.held = true
-    const uniforms = rig.coat.uniforms
-    uniforms.touch.value.copy(point)
-    uniforms.stroke.value
-      .set(dx, -dy, 0)
-      .clampLength(0, 22)
-      .multiplyScalar(0.0009)
-      .applyQuaternion(camera.quaternion)
+    sweep.set(dx, -dy, 0).multiplyScalar(0.1).clampLength(0, 1).applyQuaternion(camera.quaternion)
+    rig.coat.ruffles.touch(hit.node, point, dog.time, gesture === 'drag' ? sweep : undefined)
     const hints = {
       head: 'Head pats',
       ear: 'Ear scratches',
@@ -70,10 +67,12 @@ export function pointer(
     const hit = pick(x, y)
     drag = { id: e.pointerId, x, y, travel: 0 }
     if (hit) {
-      if (distance(player, dog) > 1.94) drag.far = true
-      else {
+      if (distance(player, dog) > 1.94) {
+        drag.far = true
+        rig.coat.ruffles.touch(hit.node, hit.point, dog.time)
+      } else {
         drag.petting = true
-        pet(hit, x, y, 0, 0, 0.22)
+        pet(hit, x, y, 'pat')
       }
     }
   })
@@ -91,7 +90,7 @@ export function pointer(
     drag.y = y
     if (drag.petting) {
       const hit = pick(x, y)
-      if (hit) pet(hit, x, y, dx, dy, Math.min(0.22, Math.hypot(dx, dy) * 0.003))
+      if (hit) pet(hit, x, y, 'drag', dx, dy)
       else dog.pet.held = false
     } else if (drag.travel > 5) {
       const unit = 1.65 / Math.max(430, Math.min(innerHeight, innerWidth))

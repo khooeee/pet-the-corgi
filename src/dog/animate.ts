@@ -98,8 +98,8 @@ export function pose(rig: Model, dog: Biscuit) {
   )
   face.node.rotateOnWorldAxis(pitchAxis, haunch)
   const blink = clamp(1 - Math.abs(((t + 0.45 * Math.sin(t * 1.03)) % 3.87) - 3.69) * 10)
-  // Let the slow, contented blink finish without an idle blink interrupting it.
-  const close = Math.max(blink * (1 - relaxed) ** 4, sleepy, relaxed)
+  const idleBlink = pet.active ? 0 : blink * (1 - Math.max(relaxed, pet.eyesClosed)) ** 4
+  const close = Math.max(idleBlink, sleepy, pet.eyesClosed)
   for (const eye of face.eyes) {
     eye.open.scale.y = (1 - close * 0.93) * (1 - 0.09 * smile)
     eye.open.visible = close < 0.87
