@@ -27,7 +27,8 @@ export class Biscuit {
   command: Command = 'stand'
   private pose: Command = 'stand'
   private progress = 0
-  private groundTurn = 0
+  // A sploot connects a sit (-1) and a roll (+1) without raising the hips.
+  private groundShift = 0
   readonly pet = new Petting()
   readonly fetch = new Fetch()
   look = 0
@@ -44,18 +45,18 @@ export class Biscuit {
   }
 
   get settled() {
-    if (this.arriving || this.resting || this.groundTurn || this.fetch.active) return false
+    if (this.arriving || this.resting || this.groundShift || this.fetch.active) return false
     if (this.command === 'stand') return this.progress === 0
     return this.pose === this.command && this.progress === 1
   }
   get sit() {
-    return this.pose === 'sit' ? smooth(this.progress) : 0
+    return this.pose === 'sit' ? smooth(this.progress) : smooth(Math.max(0, -this.groundShift))
   }
   get roll() {
-    return this.pose === 'roll' ? smooth(this.progress) : smooth(this.groundTurn)
+    return this.pose === 'roll' ? smooth(this.progress) : smooth(Math.max(0, this.groundShift))
   }
   get sploot() {
-    return this.pose === 'sploot' ? smooth(this.progress) * (1 - this.roll) : 0
+    return this.pose === 'sploot' ? smooth(this.progress) - smooth(Math.abs(this.groundShift)) : 0
   }
 
   call(command: Command = 'stand') {
@@ -104,22 +105,25 @@ export class Biscuit {
 
   private changePose(dt: number, ready: boolean) {
     const wanted = this.resting ? 'sploot' : this.command
-    // Keep both ends of the ground turn reversible, even mid-tuck.
-    if (this.progress === 1 && this.pose === 'roll' && wanted === 'sploot') {
+    if (this.progress === 1 && wanted === 'sploot' && this.pose !== 'sploot') {
+      this.groundShift = this.pose === 'sit' ? -1 : 1
       this.pose = 'sploot'
-      this.groundTurn = 1
     }
-    if (this.progress === 1 && this.pose === 'sploot' && (wanted === 'roll' || this.groundTurn)) {
-      this.groundTurn = clamp(this.groundTurn + dt * (wanted === 'roll' ? 0.8 : -0.8))
-      if (this.groundTurn === 1) {
-        this.pose = 'roll'
-        this.groundTurn = 0
+    // A new cue can reverse the transfer or continue through a sploot to the other pose.
+    const end = wanted === 'sit' ? -1 : wanted === 'roll' ? 1 : 0
+    if (this.progress === 1 && this.pose === 'sploot' && (this.groundShift || end)) {
+      const goal = end * this.groundShift < 0 ? 0 : end
+      const step = dt * (this.groundShift < 0 || goal < 0 ? 0.95 : 0.8)
+      this.groundShift += clamp(goal - this.groundShift, -step, step)
+      if (Math.abs(this.groundShift) === 1) {
+        this.pose = this.groundShift < 0 ? 'sit' : 'roll'
+        this.groundShift = 0
       }
       return
     }
     if (this.progress === 0) this.pose = wanted
-    const lying = (this.pose === 'roll' || this.pose === 'sploot') && (wanted === 'roll' || wanted === 'sploot')
-    const target = ready && wanted !== 'stand' && (this.pose === wanted || lying) ? 1 : 0
+    const connected = this.pose === wanted || this.pose === 'sploot' || wanted === 'sploot'
+    const target = ready && wanted !== 'stand' && connected ? 1 : 0
     const pace = this.pose === 'roll' ? 0.9 : 1.3
     this.progress += clamp(target - this.progress, -dt * pace, dt * pace)
   }
@@ -155,7 +159,7 @@ export class Biscuit {
     this.changePose(dt, ready)
 
     const walk = this.arriving && this.progress === 0 && !this.pet.active
-    let yaw = this.roll && !this.groundTurn ? this.yaw : facing - 0.23 * this.sploot
+    let yaw = this.roll && !this.groundShift ? this.yaw : facing - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
       // Approach from the side if the viewer is between Biscuit and the destination.

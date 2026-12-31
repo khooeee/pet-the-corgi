@@ -116,3 +116,28 @@ test('the turn between a sploot and belly rub stays low and can reverse mid-turn
     else assert.ok(dog.settled && dog[action] === 1)
   }
 })
+
+test('Biscuit slides between sitting and splooting without standing, even on a quick reversal', () => {
+  const { dog, rig, frame } = setup()
+  dog.call('sit')
+  for (let i = 0; i < 60; i++) frame()
+  const paws = rig.legs.map(({ foot }) => foot.getWorldPosition(new Vector3()))
+  const bounds = new Box3()
+  for (const [action, frames] of [['sploot', 70], ['sit', 32], ['sploot', 40], ['sit', 70]] as const) {
+    dog.call(action)
+    for (let i = 0; i < frames; i++) {
+      frame()
+      assert.equal(dog.sit + dog.sploot, 1)
+      assert.equal(dog.roll, 0)
+      for (const [index, { hip, foot, front }] of rig.legs.entries()) {
+        if (!front) assert.ok(hip.getWorldPosition(new Vector3()).y < 0.2)
+        assert.ok(Math.abs(bounds.setFromObject(foot, true).min.y) < 0.02)
+        const current = foot.getWorldPosition(new Vector3())
+        assert.ok(current.distanceTo(paws[index]) < 0.02)
+        paws[index].copy(current)
+      }
+    }
+    if (frames === 32) assert.ok(!dog.settled && dog.sit > 0 && dog.sploot > 0)
+    else assert.ok(dog.settled && dog[action] === 1)
+  }
+})

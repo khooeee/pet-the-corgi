@@ -144,15 +144,15 @@ test('Biscuit finishes approaching before sitting and stands to follow a walk', 
   assert.ok(distance(dog, player) < 2.1)
 })
 
-test('sitting stays separate from both ground poses, even after an interrupted roll', () => {
+test('a sploot can blend with sitting or rolling, but sitting never overlaps a roll', () => {
   const { dog, advance } = visit()
   advance(180)
   for (const action of ['sit', 'roll', 'sploot', 'sit', 'sploot', 'roll', 'sit'] as const) {
     dog.call(action)
     for (let frame = 0; frame < 120; frame++) {
       advance(1)
-      assert.ok(!dog.sit || (!dog.sploot && !dog.roll))
-      assert.ok(dog.roll + dog.sploot <= 1)
+      assert.ok(!dog.sit || !dog.roll)
+      assert.ok(dog.sit + dog.roll + dog.sploot <= 1)
     }
     assert.equal(dog[action], 1)
   }
