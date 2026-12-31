@@ -12,17 +12,21 @@ export function walkLeg(rig: Model, leg: Model['legs'][number], dog: Biscuit, am
   const phase = (dog.step + (s > 0 ? 0.5 : 0) + (front ? 0.75 : 0)) % 1
   const swing = clamp((phase - 0.56) / 0.44)
   const reach = swing * swing * (3 - 2 * swing)
-  const lift = Math.sin(Math.PI * swing) ** 2 * amount
+  const arc = Math.sin(Math.PI * swing) ** 2
   const pace = Math.max(dog.walkSpeed, dog.pawSpeed)
+  const forward = dog.speed / pace
   const time = (0.28 - phase + reach) * dog.stride / pace
   const restZ = anchor.z + shin.position.z * hip.scale.z
-  target.set(anchor.x, 0.018 + 0.033 * lift, restZ + time * dog.speed)
+  // The back paw trails at peak lift and catches up before it touches down.
+  const lift = arc * amount
+  const trail = front ? 0 : 0.027 * arc * forward
+  target.set(anchor.x, 0.018 + 0.033 * lift, restZ + time * dog.speed - trail)
   target.applyAxisAngle(up, time * dog.turnSpeed)
   rig.body.worldToLocal(rig.root.localToWorld(target))
 
-  // Let the shoulder glide a little along the stride, keeping the thigh under the coat.
+  // Let the shoulders glide, but keep the hips under the rump as the back paws swing forward.
   hip.position.x -= s * 0.017 * amount
-  hip.position.z += (target.z - restZ) * 0.25
+  hip.position.z += front ? (target.z - restZ) * 0.25 : -0.015 * forward
   target.sub(hip.position)
 
   // Elbows bend back and knees bend forward. Aim the folded leg at the paw,
