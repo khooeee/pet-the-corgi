@@ -2,6 +2,7 @@ import {
   BufferGeometry,
   DoubleSide,
   BufferAttribute,
+  type Group,
   Mesh,
   PlaneGeometry,
   Scene,
@@ -149,8 +150,8 @@ export function field(scene: Scene, small: boolean) {
       }),
     ),
   )
-  return (t: number, { x, z, yaw }: { x: number; z: number; yaw: number }) => {
+  return (t: number, { position, rotation }: Group) => {
     uniforms.time.value = t
-    uniforms.dog.value.set(x, z, Math.sin(yaw), Math.cos(yaw))
+    uniforms.dog.value.set(position.x, position.z, Math.sin(rotation.y), Math.cos(rotation.y))
   }
 }

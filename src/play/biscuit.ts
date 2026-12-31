@@ -110,10 +110,11 @@ export class Biscuit {
     const wanted = this.resting ? 'sploot' : this.command
     if (this.progress === 0) this.pose = wanted
     const target = ready && wanted !== 'stand' && this.pose === wanted ? 1 : 0
-    this.progress += clamp(target - this.progress, -dt * 1.3, dt * 1.3)
+    const pace = this.pose === 'roll' ? 0.9 : 1.3
+    this.progress += clamp(target - this.progress, -dt * pace, dt * pace)
 
     const walk = this.arriving && this.progress === 0 && !this.pet
-    let yaw = facing - 0.31 * this.roll - 0.23 * this.sploot
+    let yaw = this.roll ? this.yaw : facing - 0.23 * this.sploot
     if (walk) {
       yaw = Math.atan2(goal.x - this.x, goal.z - this.z)
       // Approach from the side if the viewer is between Biscuit and the destination.
