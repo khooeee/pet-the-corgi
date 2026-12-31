@@ -29,7 +29,9 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
     for (let i = 0; i < 5 * fps; i++) advance()
     assert.equal(dog.roll, 1)
     for (let round = 0; round < 2; round++) {
-      dog.throwBall(player)
+      dog.aimFetch(player)
+      for (let i = 0; i < fps; i++) advance()
+      dog.throwBall()
       const phases = new Set<string>()
       let peak = 0, bounce = 0, dipped = false
       for (let i = 0; i < 15 * fps && game.active; i++) {
@@ -59,6 +61,13 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
       const ray = new Raycaster()
       ray.setFromCamera(new Vector2(screen.x, screen.y), view.camera)
       assert.ok(ray.intersectObject(toy.ball).length > 0)
+      const returned = toy.ball.position.clone()
+      dog.aimFetch(player)
+      advance()
+      assert.ok(toy.ball.position.equals(game.path.start))
+      game.cancelAim()
+      advance()
+      assert.ok(game.phase === 'ready' && toy.ball.visible && toy.ball.position.equals(returned))
     }
   }
 })
@@ -66,10 +75,12 @@ test('a throw bounces, reaches the mouth, and comes back into tapping range for 
 test('calling or choosing another trick ends fetch, even while carrying the ball', () => {
   const player = new Walk()
   const dog = new Biscuit()
-  dog.throwBall(player)
+  dog.aimFetch(player)
+  dog.throwBall()
   dog.call()
   assert.ok(!dog.fetch.active)
-  dog.throwBall(player)
+  dog.aimFetch(player)
+  dog.throwBall()
   for (let i = 0; i < 600 && dog.fetch.phase !== 'return'; i++) dog.update(1 / 60, player)
   assert.equal(dog.fetch.grip, 1)
   dog.call('sit')

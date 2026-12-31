@@ -5,6 +5,7 @@ import { viewpoint } from './play/camera.ts'
 import { controls } from './play/controls.ts'
 import { Biscuit } from './play/biscuit.ts'
 import { pointer } from './play/pointer.ts'
+import { throwGuide } from './play/throw-guide.ts'
 import { Walk } from './play/walk.ts'
 import { meadow } from './world/meadow.ts'
 import { tennisBall } from './world/ball.ts'
@@ -23,7 +24,8 @@ async function run() {
   scene.add(rig.root)
   const landscape = document.querySelector<HTMLImageElement>('#landscape')!
   const wind = await meadow(scene, landscape.src, small)
-  const ui = controls(dog, player)
+  const aim = throwGuide(camera, player, dog.fetch)
+  const ui = controls(dog, player, aim)
   pointer(canvas, camera, rig, dog, player, ui, toy.ball)
 
   function layout() {
@@ -43,6 +45,7 @@ async function run() {
     dog.update(dt, player)
     ui.update()
     update(player, dog)
+    aim.update()
     pose(rig, dog)
     toy.update()
     rig.coat.ruffles.update(dog.time)

@@ -4,6 +4,7 @@ import type { Zone } from '../dog/pelt.ts'
 import { clamp } from '../math.ts'
 import { type Biscuit, distance } from './biscuit.ts'
 import type { Walk } from './walk.ts'
+import type { controls } from './controls.ts'
 
 export function pointer(
   canvas: HTMLCanvasElement,
@@ -11,14 +12,7 @@ export function pointer(
   rig: Model,
   dog: Biscuit,
   player: Walk,
-  ui: {
-    start: () => void
-    heart: (x: number, y: number) => void
-    call: () => void
-    fetchBall: () => void
-    growl: () => void
-    hint: (label: string) => void
-  },
+  ui: ReturnType<typeof controls>,
   ball: Object3D,
 ) {
   const ray = new Raycaster()
@@ -28,6 +22,7 @@ export function pointer(
   type Hit = { point: Vector3; node: Object3D; zone: Zone | 'eye' | 'snout' }
   let drag: { id: number; x: number; y: number; travel: number; petting?: boolean; far?: boolean } | undefined
   let lastHeart = -1
+  let aimingPointer: number | undefined
   const onBall = () => ball.visible && ray.intersectObject(ball).length > 0
   const pick = (x: number, y: number): Hit | undefined => {
     ray.setFromCamera(ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
@@ -71,11 +66,16 @@ export function pointer(
     }
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (drag || e.button !== 0) return
+    if (drag || aimingPointer !== undefined || e.button !== 0) return
     canvas.setPointerCapture(e.pointerId)
     ui.start()
     player.stop()
     const { clientX: x, clientY: y } = e
+    if (dog.fetch.aiming) {
+      aimingPointer = e.pointerId
+      ui.aim.pointAt(x, y)
+      return
+    }
     const hit = pick(x, y)
     if (onBall()) {
       if (dog.fetch.phase === 'ready') ui.fetchBall()
@@ -94,6 +94,11 @@ export function pointer(
   })
   canvas.addEventListener('pointermove', (e) => {
     const { clientX: x, clientY: y } = e
+    if (dog.fetch.aiming) {
+      if (drag) endDrag()
+      if (aimingPointer === undefined || aimingPointer === e.pointerId) ui.aim.pointAt(x, y)
+      return
+    }
     if (!drag) {
       canvas.style.cursor = pick(x, y) || (dog.fetch.phase === 'ready' && onBall()) ? 'pointer' : 'grab'
       return
@@ -115,8 +120,16 @@ export function pointer(
     }
   })
   canvas.addEventListener('pointerup', (e) => {
+    if (aimingPointer === e.pointerId) {
+      if (dog.fetch.aiming) {
+        ui.aim.pointAt(e.clientX, e.clientY)
+        ui.throwBall()
+      }
+      endDrag()
+      return
+    }
     if (drag?.id !== e.pointerId) return
-    if (!drag.petting && drag.travel < 7) {
+    if (!dog.fetch.aiming && !drag.petting && drag.travel < 7) {
       if (drag.far) ui.call()
       else {
         pick(e.clientX, e.clientY)
@@ -130,10 +143,13 @@ export function pointer(
     endDrag()
   })
   function endDrag() {
+    aimingPointer = undefined
     dog.pet.held = false
     drag = undefined
     canvas.style.cursor = 'grab'
   }
-  canvas.addEventListener('lostpointercapture', endDrag)
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerId === aimingPointer || e.pointerId === drag?.id) endDrag()
+  })
   window.addEventListener('blur', endDrag)
 }

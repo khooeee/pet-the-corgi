@@ -10,18 +10,21 @@ Open **Pet the Corgi.html** in a browser with WebGL 2 enabled. The game runs off
 
 Tap or stroke Biscuit to ruffle his fur. He likes forehead pats and cheek scratches, and pulls away if you touch his eyes or snout. He stays alert while standing or sitting. Once he’s splooting or rolled over, give him twelve pats in a row to see his eyes slowly close.
 
-Choose **Fetch** to throw the ball. Biscuit will chase it and bring it back. Tap the returned ball to throw again, or choose **Stop** during a round to call him back.
+Choose **Fetch** and point at the grass. The dots show the throw and bounces, and the ring marks where the ball will stop. Click to throw, or drag and release on a touchscreen. Choose **Cancel** or press **Esc** to put the ball away.
+
+Biscuit walks to short throws, trots a little farther and sprints after long ones. Sometimes he runs right past the ball and has to double back. Tap the returned ball to aim again, or choose **Stop** during a chase to bring him back.
 
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |
 | Walk | Tap the ground | WASD or up and down |
 | Look around | Drag the scenery | Left and right |
 | Pet | Tap, hold or stroke Biscuit | P |
-| Call Biscuit | Call Biscuit or tap Biscuit in the distance | C |
 | Ask Biscuit to sit or stand | Sit down or Stand up | Space |
 | Invite a belly rub | Roll over | R |
 | Stretch both back legs out or get up | Sploot or Get up | X |
-| Throw the ball or stop a round | Fetch or Stop | F |
+| Start aiming or stop a round | Fetch or Stop | F |
+| Aim and throw | Point and click, or drag and release | Arrows, then Enter |
+| Cancel a throw | Cancel | Esc |
 | Toggle birdsong | Speaker | M |
 
 ## Build
